@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plantão Fiscal</title>
+<meta name="claude:search" content="Jogo educativo de contabilidade em português, focado no departamento fiscal. O jogador escolhe uma trilha (Simples Nacional, notas e ICMS, operações como entrega futura e venda à ordem, Lucro Presumido, PIS e Cofins monofásicos, retenções e ISS, prazos e multas, IBS e CBS da Reforma Tributária) e resolve missões de clientes fictícios com perguntas, cálculos e classificação de CFOP, sempre com a base legal. Visual inspirado em documento fiscal, com carimbos, XP e plano de carreira. Também serve como quiz de tributos e treinamento fiscal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Plano: a página é um documento fiscal vivo. Campos em caixas com rótulo miúdo (como o DANFE),
+   números em fonte de máquina, carimbo de conferência como momento de destaque. */
+:root{
+  --papel:#eef1ee; --folha:#fbfcfa; --tinta:#16211d; --tinta-2:#55635d; --linha:#b9c3bd;
+  --razao:#0a6a4c; --razao-fraco:#d9ebe3; --carimbo:#b8322a; --carimbo-fraco:#f6dedb; --alerta:#9a6a00; --alerta-fraco:#f5e9c8;
+  --display:"Saira Condensed","Arial Narrow",sans-serif;
+  --corpo:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papel:#0f1614; --folha:#17211e; --tinta:#e6ede9; --tinta-2:#9aaba3; --linha:#34443d;
+    --razao:#4fc79d; --razao-fraco:#173a2e; --carimbo:#f0776c; --carimbo-fraco:#41201d; --alerta:#e3b64a; --alerta-fraco:#3a2f12;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --papel:#0f1614; --folha:#17211e; --tinta:#e6ede9; --tinta-2:#9aaba3; --linha:#34443d;
+  --razao:#4fc79d; --razao-fraco:#173a2e; --carimbo:#f0776c; --carimbo-fraco:#41201d; --alerta:#e3b64a; --alerta-fraco:#3a2f12;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--papel);color:var(--tinta);font-family:var(--corpo);font-size:16px;line-height:1.55}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--razao);outline-offset:2px}
+.pagina{max-width:980px;margin:0 auto;padding:20px 16px 56px;display:flex;flex-direction:column;gap:20px}
+
+/* Cabeçalho: crachá em formato de campos de nota */
+.topo{display:grid;grid-template-columns:1.4fr 1fr 1fr;border:1.5px solid var(--tinta);background:var(--folha)}
+.campo{padding:8px 12px 10px;border-right:1px solid var(--linha);min-width:0}
+.campo:last-child{border-right:0}
+.rot{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2);display:block}
+.marca{font-family:var(--display);font-weight:800;font-size:34px;line-height:1;letter-spacing:.01em;text-transform:uppercase}
+.marca b{color:var(--razao)}
+.val{font-family:var(--display);font-weight:700;font-size:22px;line-height:1.15}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.barra{height:6px;background:var(--razao-fraco);margin-top:6px}
+.barra i{display:block;height:100%;background:var(--razao);transition:width .5s}
+@media (max-width:640px){.topo{grid-template-columns:1fr 1fr}.topo .campo:first-child{grid-column:1/-1;border-right:0;border-bottom:1px solid var(--linha)}}
+
+.nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1.5px solid var(--tinta);background:var(--folha);padding:9px 16px;cursor:pointer;font-weight:600;border-radius:2px}
+.btn:hover{background:var(--razao-fraco)}
+.btn.pri{background:var(--razao);border-color:var(--razao);color:var(--folha)}
+.btn.pri:hover{filter:brightness(1.1)}
+.btn.leve{border-color:var(--linha);font-weight:500;font-size:14px;padding:6px 12px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.empurra{margin-left:auto}
+
+h1,h2,h3{font-family:var(--display);text-transform:uppercase;letter-spacing:.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:44px;font-weight:800}
+h2{font-size:28px;font-weight:700}
+h3{font-size:21px;font-weight:700}
+p{margin:0;max-width:66ch}
+.sub{color:var(--tinta-2)}
+.bloco{display:flex;flex-direction:column;gap:12px}
+
+/* Setores */
+.setores{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:760px){.setores{grid-template-columns:1fr 1fr}}
+.setor{border:1.5px solid var(--linha);background:var(--folha);padding:14px;display:flex;flex-direction:column;gap:6px;text-align:left;min-height:150px}
+.setor.aberto{border-color:var(--tinta);cursor:pointer;box-shadow:5px 5px 0 var(--razao)}
+.setor.aberto:hover{transform:translate(-1px,-1px);box-shadow:7px 7px 0 var(--razao)}
+.setor.fechado{color:var(--tinta-2);border-style:dashed}
+.setor .sala{font-family:var(--mono);font-size:11px;letter-spacing:.08em}
+.setor .nome{font-family:var(--display);font-weight:800;font-size:28px;text-transform:uppercase;line-height:1}
+.setor small{font-size:13.5px;line-height:1.4}
+.tag{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border:1px solid currentColor;border-radius:2px;align-self:flex-start;margin-top:auto}
+.tag.ok{color:var(--razao);background:var(--razao-fraco)}
+.tag.obra{color:var(--alerta);background:var(--alerta-fraco)}
+
+/* Trilhas e missões */
+.trilha{border:1.5px solid var(--tinta);background:var(--folha)}
+.trilha-cab{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--linha)}
+.cod{font-family:var(--mono);font-weight:600;font-size:13px;border:1.5px solid var(--tinta);padding:5px 8px}
+.trilha-cab p{font-size:14px;color:var(--tinta-2)}
+.missoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+.missao{border:0;border-right:1px solid var(--linha);border-top:1px solid var(--linha);margin-top:-1px;background:none;text-align:left;padding:11px 14px 13px;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-height:104px}
+.missao:hover:not([disabled]){background:var(--razao-fraco)}
+.missao[disabled]{cursor:not-allowed;color:var(--tinta-2)}
+.missao .tit{font-weight:700;line-height:1.25}
+.missao .cli{font-size:13px;color:var(--tinta-2)}
+.estrelas{font-family:var(--mono);letter-spacing:.15em;margin-top:auto;color:var(--razao)}
+.estrelas.vazio{color:var(--tinta-2)}
+
+/* Missão em andamento */
+.ficha{border:1.5px solid var(--tinta);background:var(--folha)}
+.ficha-cab{display:grid;grid-template-columns:1fr auto;border-bottom:1.5px solid var(--tinta)}
+.ficha-cab .campo{border-right:1px solid var(--linha)}
+.passos{display:flex;gap:4px;padding:10px 14px 0}
+.passos i{flex:1;height:5px;background:var(--linha)}
+.passos i.certo{background:var(--razao)}.passos i.errado{background:var(--carimbo)}.passos i.atual{background:var(--tinta)}
+.corpo{padding:16px 14px 18px;display:flex;flex-direction:column;gap:14px;position:relative}
+.cena{border-left:4px solid var(--linha);padding-left:12px;color:var(--tinta-2);font-size:15px}
+.pergunta{font-size:18.5px;font-weight:600;line-height:1.4;max-width:62ch}
+.dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--linha)}
+.dados div{padding:6px 10px 8px;border-right:1px solid var(--linha);border-bottom:1px solid var(--linha);margin:0 -1px -1px 0}
+.dados .num{font-size:16px;font-weight:600}
+.ops{display:flex;flex-direction:column;gap:8px}
+.op{border:1.5px solid var(--linha);background:var(--folha);padding:11px 14px;text-align:left;cursor:pointer;border-radius:2px;display:flex;gap:10px}
+.op:hover:not([disabled]){border-color:var(--tinta);background:var(--razao-fraco)}
+.op .letra{font-family:var(--mono);font-weight:600;color:var(--tinta-2)}
+.op[disabled]{cursor:default}
+.op.certa{border-color:var(--razao);background:var(--razao-fraco)}
+.op.errada{border-color:var(--carimbo);background:var(--carimbo-fraco)}
+.entrada{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.entrada input{font-family:var(--mono);font-size:19px;padding:9px 12px;border:1.5px solid var(--tinta);background:var(--folha);width:190px;border-radius:2px}
+.unid{font-family:var(--mono);font-weight:600}
+.linhas{display:flex;flex-direction:column;border:1px solid var(--linha)}
+.linha{display:grid;grid-template-columns:1fr 210px;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--linha)}
+.linha:last-child{border-bottom:0}
+.linha select{padding:8px;border:1.5px solid var(--tinta);background:var(--folha);font-family:var(--mono);font-size:14px;width:100%;border-radius:2px}
+.linha.certa{background:var(--razao-fraco)}.linha.errada{background:var(--carimbo-fraco)}
+.linha .gab{grid-column:1/-1;font-size:13.5px;font-family:var(--mono)}
+@media (max-width:600px){.linha{grid-template-columns:1fr}}
+.retorno{border:1.5px solid var(--razao);background:var(--razao-fraco);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.retorno.erro{border-color:var(--carimbo);background:var(--carimbo-fraco)}
+.retorno.dica{border-color:var(--alerta);background:var(--alerta-fraco)}
+.retorno strong.v{font-family:var(--display);font-size:22px;text-transform:uppercase;letter-spacing:.03em}
+.lei{font-family:var(--mono);font-size:12.5px;border-top:1px dashed currentColor;padding-top:7px}
+.lei b{letter-spacing:.06em}
+.carimbo{position:absolute;right:16px;top:10px;font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:.08em;text-transform:uppercase;border:3px double currentColor;padding:2px 12px;transform:rotate(-7deg);opacity:.85;pointer-events:none;animation:bate .28s cubic-bezier(.2,1.6,.4,1)}
+.carimbo.ok{color:var(--razao)}.carimbo.no{color:var(--carimbo)}
+@keyframes bate{from{transform:rotate(-7deg) scale(2.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.carimbo{animation:none}.barra i{transition:none}}
+@media (max-width:600px){.carimbo{position:static;align-self:flex-start;transform:rotate(-3deg)}}
+
+.resumo{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--linha)}
+.resumo .campo{border-right:1px solid var(--linha)}
+.gde{font-family:var(--display);font-weight:800;font-size:40px;line-height:1}
+.lista-lei{display:flex;flex-direction:column;border:1px solid var(--linha)}
+.lista-lei div{padding:8px 12px;border-bottom:1px solid var(--linha);display:grid;grid-template-columns:minmax(150px,280px) 1fr;gap:12px;font-size:14.5px}
+.lista-lei div:last-child{border-bottom:0}
+.lista-lei .num{font-size:12.5px;color:var(--razao);font-weight:600}
+@media (max-width:600px){.lista-lei div{grid-template-columns:1fr;gap:2px}.resumo{grid-template-columns:1fr}}
+.aviso{font-size:13px;color:var(--tinta-2);border-top:1px solid var(--linha);padding-top:12px;max-width:none}
+.carreira{display:flex;flex-wrap:wrap;gap:6px}
+.carreira span{font-family:var(--mono);font-size:11.5px;padding:3px 8px;border:1px solid var(--linha);color:var(--tinta-2)}
+.carreira span.feito{border-color:var(--razao);color:var(--razao);background:var(--razao-fraco)}
+.carreira span.aqui{border-color:var(--tinta);color:var(--folha);background:var(--tinta)}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header class="topo" id="topo"></header>
+  <main id="tela" class="bloco"></main>
+  <p class="aviso">Conteúdo didático. Os clientes são fictícios e os números foram simplificados para ensinar o raciocínio. A legislação tributária muda com frequência: antes de aplicar em um caso real, confira o texto vigente da norma citada e a legislação do seu estado e município.</p>
+</div>
+
+<script>
+/* ===================== CONTEÚDO =====================
+   Tipos de passo:
+   mc    -> q, o[] (a primeira opção é a correta; a ordem é embaralhada na tela), e (explicação), l (base legal)
+   num   -> q, r (resposta), u ('R$' ou '%'), h (dica com a fórmula), e, l, d (dados em campos)
+   match -> q, ops[], itens[[texto, opção correta]], e, l
+*/
+const TRILHAS = [
+{id:'sn', cod:'T1', nome:'Simples Nacional', desc:'Enquadramento, cálculo do DAS, anexos e Fator R.', base:'LC 123/2006 · Res. CGSN 140/2018',
+ missoes:[
+ {id:'sn1', titulo:'Porta de entrada', cliente:'Padaria Trigo Dourado',
+  intro:'A dona Marlene abriu uma padaria e quer saber se pode entrar no Simples Nacional. Você precisa conferir as condições antes de fazer a opção.',
+  passos:[
+   {t:'mc', q:'A padaria fatura R$ 3,9 milhões por ano. Como ela se enquadra?',
+    o:['Empresa de Pequeno Porte (EPP): receita acima de R$ 360 mil e até R$ 4,8 milhões','Microempresa (ME): receita até R$ 4,8 milhões','MEI: é comércio e tem um só dono','Não pode ser ME nem EPP: passou de R$ 3,6 milhões'],
+    e:'ME é quem fatura até R$ 360 mil no ano. EPP vai de R$ 360 mil até R$ 4,8 milhões. O valor de R$ 3,6 milhões é outro assunto: o sublimite de ICMS e ISS.', l:'LC 123/2006, art. 3º, I e II'},
+   {t:'mc', q:'No contrato social aparece uma holding (pessoa jurídica) como sócia. Isso muda alguma coisa?',
+    o:['Sim. Empresa que tem outra pessoa jurídica como sócia não pode ficar no Simples','Não. Qualquer sócio é aceito, desde que brasileiro','Só muda se a holding tiver mais de 50% das quotas','Só impede se a holding também for do Simples'],
+    e:'A lei exclui do regime a empresa de cujo capital participe outra pessoa jurídica, com qualquer percentual.', l:'LC 123/2006, art. 3º, § 4º, I'},
+   {t:'mc', q:'A sócia holding saiu. Agora você encontra um débito em aberto no INSS, sem parcelamento. O que fazer?',
+    o:['Regularizar antes: pagar ou parcelar. Débito exigível impede a opção','Optar normalmente: débito só impede depois de inscrito em dívida ativa há 5 anos','Optar e incluir o débito no primeiro DAS','Nada: débito previdenciário não interfere no Simples'],
+    e:'Não pode recolher pelo Simples quem tem débito com o INSS ou com as Fazendas federal, estadual ou municipal cuja exigibilidade não esteja suspensa. Parcelar suspende a exigibilidade.', l:'LC 123/2006, art. 17, V'},
+   {t:'mc', q:'A padaria já está em atividade há dois anos. Até quando ela pode pedir a opção pelo Simples para este ano?',
+    o:['Até o último dia útil de janeiro, valendo desde 1º de janeiro','Em qualquer mês, valendo a partir do mês seguinte','Até 31 de março, junto com a DEFIS','Até o último dia útil de dezembro do próprio ano'],
+    e:'Para empresa já em atividade, a opção é feita em janeiro e vale para o ano inteiro. Perdeu janeiro, só no ano seguinte. Empresa nova tem prazo próprio depois da abertura.', l:'LC 123/2006, art. 16, § 2º'},
+   {t:'mc', q:'No ano seguinte a padaria fatura R$ 4,0 milhões. Ela passou do sublimite de R$ 3,6 milhões. O que acontece?',
+    o:['Continua no Simples para os tributos federais, mas ICMS e ISS passam a ser pagos por fora do DAS, pelas regras normais','É excluída do Simples no mês seguinte','Nada muda até chegar a R$ 4,8 milhões','Passa a pagar o DAS em dobro sobre o excesso'],
+    e:'Entre R$ 3,6 milhões e R$ 4,8 milhões a empresa continua no Simples, mas o ICMS e o ISS saem do DAS e seguem a legislação comum do estado e do município.', l:'LC 123/2006, art. 13-A e art. 19, § 4º'}
+  ]},
+ {id:'sn2', titulo:'O DAS do mês', cliente:'Empório Sabor da Serra',
+  intro:'Fechou o mês do empório (comércio, Anexo I). Sua tarefa: achar a alíquota efetiva e calcular o DAS.',
+  passos:[
+   {t:'mc', q:'Qual valor define a faixa e a alíquota do Simples Nacional?',
+    o:['A receita bruta acumulada nos 12 meses anteriores ao mês de apuração (RBT12)','A receita bruta do próprio mês','O lucro do ano anterior','A receita prevista para o ano'],
+    e:'A faixa é achada pela RBT12. Depois, a alíquota efetiva encontrada é aplicada sobre a receita do mês.', l:'LC 123/2006, art. 18, caput e § 1º'},
+   {t:'num', q:'Calcule a alíquota efetiva do empório.', u:'%',
+    d:[['RBT12','R$ 600.000,00'],['Anexo I, 3ª faixa','alíquota nominal 9,50%'],['Parcela a deduzir','R$ 13.860,00']], r:7.19,
+    h:'Alíquota efetiva = (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12',
+    e:'(600.000 × 9,5% − 13.860) ÷ 600.000 = 43.140 ÷ 600.000 = 7,19%.', l:'LC 123/2006, art. 18, § 1º-A, e Anexo I'},
+   {t:'num', q:'A receita de vendas do mês foi de R$ 50.000,00. Qual é o valor do DAS?', u:'R$',
+    d:[['Receita do mês','R$ 50.000,00'],['Alíquota efetiva','7,19%']], r:3595,
+    h:'DAS = receita do mês × alíquota efetiva',
+    e:'50.000 × 7,19% = R$ 3.595,00.', l:'LC 123/2006, art. 18, § 3º'},
+   {t:'mc', q:'Parte das vendas é de bebidas que já vieram do fabricante com ICMS retido por substituição tributária. Como informar no PGDAS-D?',
+    o:['Separar essa receita como sujeita à substituição tributária, para não pagar o ICMS de novo dentro do DAS','Somar tudo como venda normal: o DAS já resolve','Não informar essa receita, pois o imposto já foi pago','Informar como receita de exportação'],
+    e:'O ICMS dessas mercadorias já foi recolhido lá atrás. A receita entra no PGDAS-D, mas segregada, e o programa tira a parcela do ICMS. Juntar tudo faz o cliente pagar imposto duas vezes.', l:'LC 123/2006, art. 18, § 4º-A, I'},
+   {t:'mc', q:'Até que dia o DAS deve ser pago?',
+    o:['Dia 20 do mês seguinte ao da receita','Dia 25 do mês seguinte','Último dia útil do mês seguinte','Dia 15 do mês seguinte'],
+    e:'O DAS vence no dia 20 do mês seguinte. Se cair em dia não útil, vai para o primeiro dia útil seguinte.', l:'Resolução CGSN 140/2018, art. 40'}
+  ]},
+ {id:'sn3', titulo:'O Fator R', cliente:'Traço Engenharia',
+  intro:'Escritório de engenharia. Essa atividade pode cair no Anexo III ou no Anexo V, e a diferença no bolso do cliente é grande.',
+  passos:[
+   {t:'mc', q:'O que é o Fator R?',
+    o:['A folha de pagamento dos últimos 12 meses (com pró-labore e encargos) dividida pela receita bruta dos últimos 12 meses','A receita do mês dividida pelo número de funcionários','O lucro dividido pela receita','A relação entre o DAS pago e a receita'],
+    e:'O Fator R mede o peso da folha sobre o faturamento. Entram salários, pró-labore, INSS patronal e FGTS dos 12 meses anteriores.', l:'LC 123/2006, art. 18, §§ 5º-J, 5º-M e 24'},
+   {t:'num', q:'Calcule o Fator R do escritório.', u:'%', d:[['Folha em 12 meses','R$ 120.000,00'],['RBT12','R$ 400.000,00']], r:30,
+    h:'Fator R = folha de 12 meses ÷ receita bruta de 12 meses',
+    e:'120.000 ÷ 400.000 = 30%.', l:'LC 123/2006, art. 18, § 5º-J'},
+   {t:'mc', q:'Com Fator R de 30%, em qual anexo a engenharia é tributada?',
+    o:['Anexo III, porque o Fator R é igual ou maior que 28%','Anexo V, porque engenharia é serviço intelectual','Anexo IV, junto com construção civil','Anexo I, porque a alíquota é menor'],
+    e:'Fator R igual ou acima de 28% leva a atividade para o Anexo III. Abaixo disso, Anexo V, que começa em 15,5%.', l:'LC 123/2006, art. 18, § 5º-J'},
+   {t:'num', q:'Calcule o DAS do mês pelo Anexo III.', u:'R$',
+    d:[['RBT12','R$ 400.000,00'],['Anexo III, 3ª faixa','13,50%'],['Parcela a deduzir','R$ 17.640,00'],['Receita do mês','R$ 40.000,00']], r:3636,
+    h:'Primeiro a alíquota efetiva: (400.000 × 13,5% − 17.640) ÷ 400.000. Depois multiplique pela receita do mês.',
+    e:'Efetiva: (54.000 − 17.640) ÷ 400.000 = 9,09%. DAS: 40.000 × 9,09% = R$ 3.636,00.', l:'LC 123/2006, Anexo III'},
+   {t:'num', q:'Se a folha fosse menor e o Fator R ficasse em 25%, o DAS sairia pelo Anexo V: R$ 6.810,00. Quanto o cliente economiza por mês ficando no Anexo III?', u:'R$',
+    d:[['DAS no Anexo V','R$ 6.810,00'],['DAS no Anexo III','R$ 3.636,00']], r:3174,
+    h:'Economia = DAS no Anexo V − DAS no Anexo III',
+    e:'6.810 − 3.636 = R$ 3.174,00 por mês. Por isso o fiscal acompanha o Fator R todo mês: um pró-labore mal ajustado custa caro.', l:'LC 123/2006, Anexos III e V'}
+  ]}
+ ]},
+
+{id:'nf', cod:'T2', nome:'Notas fiscais e ICMS', desc:'CFOP, erros na NF-e, apuração, alíquotas interestaduais, DIFAL e ST.', base:'LC 87/1996 · Ajuste SINIEF 07/05',
+ missoes:[
+ {id:'nf1', titulo:'Decifrando o CFOP', cliente:'Casa das Ferragens',
+  intro:'Chegou um lote de notas para lançar. O CFOP diz o que é cada operação. Errar aqui bagunça toda a apuração.',
+  passos:[
+   {t:'mc', q:'O primeiro dígito do CFOP mostra o sentido e o destino da operação. Com qual número começa uma saída para outro estado?',
+    o:['6','5','2','7'],
+    e:'Entradas: 1 (do mesmo estado), 2 (de outro estado), 3 (do exterior). Saídas: 5 (para o mesmo estado), 6 (para outro estado), 7 (para o exterior).', l:'Convênio s/nº de 15/12/1970, anexo do CFOP (Ajuste SINIEF 07/01)'},
+   {t:'match', q:'Classifique cada operação da loja com o CFOP correto.',
+    ops:['1.102','1.202','1.556','5.102','5.202','6.102'],
+    itens:[['Venda, dentro do estado, de mercadoria comprada para revenda','5.102'],['Venda da mesma mercadoria para cliente de outro estado','6.102'],['Compra de mercadoria para revenda, fornecedor do mesmo estado','1.102'],['Cliente do estado devolveu uma mercadoria vendida','1.202'],['Devolução ao fornecedor do estado de mercadoria comprada para revenda','5.202'],['Compra de material de limpeza para uso da loja','1.556']],
+    e:'Final 102: compra ou venda de mercadoria de terceiros. Final 202: devoluções. 1.556: material de uso ou consumo, que não gera crédito de ICMS.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP'},
+   {t:'mc', q:'Uma indústria vende, dentro do estado, um produto que ela mesma fabricou. Qual CFOP?',
+    o:['5.101, venda de produção do estabelecimento','5.102, venda de mercadoria adquirida de terceiros','5.949, outra saída não especificada','1.101, compra para industrialização'],
+    e:'Final 101 é produção própria. Final 102 é revenda. Trocar um pelo outro distorce a EFD e pode gerar divergência de IPI.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP'},
+   {t:'mc', q:'A loja revende, dentro do estado, uma mercadoria que comprou com ICMS já retido por substituição tributária. Qual CFOP?',
+    o:['5.405, venda de mercadoria de terceiros sujeita a ST, como contribuinte substituído','5.102, venda normal com destaque de ICMS','5.403, venda como contribuinte substituto','6.404, venda interestadual com ST'],
+    e:'Quem revende mercadoria com imposto já retido é o substituído: usa 5.405 e não destaca ICMS. O 5.403 é de quem faz a retenção.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP · LC 87/1996, art. 6º'}
+  ]},
+ {id:'nf2', titulo:'Nota errada, e agora?', cliente:'Casa das Ferragens',
+  intro:'O faturamento da loja ligou três vezes hoje, cada vez com uma nota problemática. Escolha a saída correta em cada caso.',
+  passos:[
+   {t:'mc', q:'NF-e autorizada há 3 horas com o valor errado. A mercadoria ainda não saiu da loja. O que fazer?',
+    o:['Cancelar a NF-e: está dentro do prazo de 24 horas e não houve circulação','Emitir carta de correção com o valor certo','Emitir outra nota e deixar a errada como está','Rasgar o DANFE: sem papel não há nota'],
+    e:'O cancelamento vale se a mercadoria não circulou e o pedido é feito em até 24 horas da autorização. Valor errado não se corrige por carta de correção.', l:'Ajuste SINIEF 07/05, cláusula décima segunda · Ato COTEPE/ICMS 33/2008'},
+   {t:'mc', q:'Qual destes erros NÃO pode ser corrigido por Carta de Correção Eletrônica (CC-e)?',
+    o:['Base de cálculo, alíquota ou valor do imposto','Peso e volume da carga','Dados da transportadora','Texto das informações complementares'],
+    e:'A CC-e não corrige valores do imposto (base, alíquota, quantidade, preço), troca de remetente ou destinatário, nem data de emissão ou saída.', l:'Ajuste SINIEF 07/05, cláusula décima quarta-A, § 1º'},
+   {t:'mc', q:'O contador do cliente pergunta: o DANFE impresso é a nota fiscal?',
+    o:['Não. A nota é o arquivo XML assinado e autorizado. O DANFE só representa a nota e acompanha a mercadoria','Sim. O XML é apenas uma cópia de segurança','Sim, desde que tenha o carimbo da empresa','Tanto faz: os dois têm o mesmo valor jurídico'],
+    e:'A NF-e existe apenas em formato digital. O que tem validade jurídica é o XML com assinatura digital e autorização de uso.', l:'Ajuste SINIEF 07/05, cláusulas primeira e nona'},
+   {t:'mc', q:'Por quanto tempo emitente e destinatário devem guardar os arquivos XML?',
+    o:['Pelo prazo decadencial: em regra, 5 anos','Por 1 ano, até fechar o balanço','Por 90 dias, prazo em que ficam no portal','Não precisa: a Sefaz guarda tudo'],
+    e:'Documentos fiscais devem ser conservados até que prescrevam os créditos tributários das operações a que se referem. Na prática, 5 anos. O portal não substitui o seu arquivo.', l:'CTN, art. 173 e art. 195, parágrafo único · Ajuste SINIEF 07/05, cláusula décima'}
+  ]},
+ {id:'nf3', titulo:'ICMS por dentro', cliente:'Metalúrgica Aço Forte',
+  intro:'Fechamento do mês da metalúrgica, que está no regime normal de apuração. Hora de formar preço, conferir créditos e achar o ICMS a recolher.',
+  passos:[
+   {t:'mc', q:'O que significa dizer que o ICMS é calculado "por dentro"?',
+    o:['O valor do imposto faz parte da sua própria base de cálculo','O imposto é somado ao preço depois, como o IPI','O imposto só incide dentro do estado','O imposto é pago dentro do mês da venda'],
+    e:'O destaque na nota é só indicação para controle: o ICMS já está embutido no preço. Por isso não basta multiplicar o preço líquido pela alíquota.', l:'LC 87/1996, art. 13, § 1º, I'},
+   {t:'num', q:'A metalúrgica quer receber R$ 820,00 livres de ICMS por uma peça. Com alíquota de 18%, qual deve ser o preço de venda?', u:'R$',
+    d:[['Valor sem ICMS','R$ 820,00'],['Alíquota','18%']], r:1000,
+    h:'Preço com ICMS = valor sem ICMS ÷ (1 − alíquota)',
+    e:'820 ÷ (1 − 0,18) = 820 ÷ 0,82 = R$ 1.000,00. O ICMS é R$ 180,00, que são 18% de 1.000.', l:'LC 87/1996, art. 13, § 1º, I'},
+   {t:'num', q:'Apure o ICMS a recolher no mês.', u:'R$',
+    d:[['Débitos pelas saídas','R$ 18.000,00'],['Créditos pelas entradas','R$ 11.500,00'],['Saldo credor do mês anterior','R$ 2.000,00']], r:4500,
+    h:'ICMS a recolher = débitos − créditos − saldo credor anterior',
+    e:'18.000 − 11.500 − 2.000 = R$ 4.500,00. É a não cumulatividade: o imposto das compras abate o das vendas.', l:'CF, art. 155, § 2º, I · LC 87/1996, arts. 19, 20 e 24'},
+   {t:'mc', q:'Entre as entradas há uma compra de papel e material de escritório. Ela gera crédito de ICMS?',
+    o:['Não. Crédito de material de uso e consumo só a partir de 1º de janeiro de 2033','Sim, crédito integral no mês da compra','Sim, mas dividido em 48 parcelas','Sim, limitado a 50% do imposto'],
+    e:'A lei vem adiando esse crédito há décadas. Hoje a data é 1º/1/2033. Lançar no CFOP errado e tomar esse crédito é causa comum de autuação.', l:'LC 87/1996, art. 33, I (redação da LC 171/2019)'},
+   {t:'mc', q:'A metalúrgica comprou um torno para o ativo imobilizado. Como aproveitar o crédito do ICMS?',
+    o:['Em 48 parcelas mensais (1/48 por mês), controladas no CIAP','De uma vez só, no mês da compra','Não há crédito para ativo imobilizado','Em 12 parcelas mensais'],
+    e:'O crédito do ativo é apropriado à razão de 1/48 por mês, proporcional às saídas tributadas. O controle é feito no CIAP, bloco G da EFD.', l:'LC 87/1996, art. 20, § 5º'}
+  ]},
+ {id:'nf4', titulo:'Cruzando fronteiras', cliente:'Loja Onda Azul',
+  intro:'Loja virtual de Santa Catarina que vende para o Brasil inteiro. Cada destino tem uma alíquota, e ainda tem DIFAL e substituição tributária.',
+  passos:[
+   {t:'mc', q:'Venda de SC para um lojista (contribuinte) do Paraná. Qual a alíquota interestadual?',
+    o:['12%','7%','4%','17%'],
+    e:'A regra geral entre estados é 12%. Sul para Sul: 12%.', l:'Resolução do Senado Federal 22/1989, art. 1º'},
+   {t:'mc', q:'Agora a venda é de SC para um lojista da Bahia. Qual a alíquota interestadual?',
+    o:['7%','12%','4%','18%'],
+    e:'Saídas do Sul e Sudeste (menos o Espírito Santo) para Norte, Nordeste, Centro-Oeste e Espírito Santo usam 7%.', l:'Resolução do Senado Federal 22/1989, art. 1º, parágrafo único'},
+   {t:'mc', q:'A loja revende para outro estado um produto importado, sem nenhuma industrialização no Brasil. Qual a alíquota interestadual?',
+    o:['4%','7%','12%','Zero'],
+    e:'Mercadorias importadas, ou com conteúdo de importação acima de 40%, saem para outro estado a 4%. A regra nasceu para acabar com a guerra dos portos.', l:'Resolução do Senado Federal 13/2012'},
+   {t:'num', q:'Venda de R$ 1.000,00 para uma pessoa física de outro estado (consumidor final, não contribuinte). Qual o DIFAL devido ao estado de destino?', u:'R$',
+    d:[['Valor da operação','R$ 1.000,00'],['Alíquota interestadual','7%'],['Alíquota interna do destino','19% (dado do exercício)']], r:120,
+    h:'DIFAL = valor da operação × (alíquota interna do destino − alíquota interestadual)',
+    e:'1.000 × (19% − 7%) = R$ 120,00. Como o comprador não é contribuinte, quem recolhe o DIFAL é a loja que vendeu.', l:'CF, art. 155, § 2º, VII e VIII (EC 87/2015) · LC 190/2022'},
+   {t:'num', q:'Um fabricante vende R$ 1.000,00 em mercadoria sujeita a substituição tributária. Qual o ICMS-ST a reter?', u:'R$',
+    d:[['Valor da venda','R$ 1.000,00'],['MVA','40%'],['Alíquota interna','18%']], r:72,
+    h:'Base da ST = valor × (1 + MVA). ICMS-ST = base da ST × alíquota − ICMS próprio da operação',
+    e:'ICMS próprio: 1.000 × 18% = 180. Base da ST: 1.000 × 1,40 = 1.400. ICMS-ST: 1.400 × 18% − 180 = R$ 72,00.', l:'CF, art. 150, § 7º · LC 87/1996, arts. 6º e 8º'}
+  ]}
+ ]},
+
+{id:'op', cod:'T3', nome:'Operações na prática', desc:'Entrega futura, venda à ordem, remessas e retornos, transferências e devoluções.', base:'Convênio s/nº de 15/12/1970 · LC 87/1996',
+ missoes:[
+ {id:'op1', titulo:'Venda para entrega futura', cliente:'Móveis Lar & Cia',
+  intro:'Um cliente comprou uma cozinha planejada, pagou hoje, mas só quer receber daqui a 60 dias, quando a reforma terminar. A loja quer faturar já.',
+  passos:[
+   {t:'mc', q:'O que caracteriza a venda para entrega futura?',
+    o:['A venda é fechada e faturada agora, mas a mercadoria continua com o vendedor e só sai em data posterior','A mercadoria sai agora e o cliente paga depois','A mercadoria é entregue por um terceiro, direto do fornecedor','O cliente recebe a mercadoria para testar e decide depois se compra'],
+    e:'São dois momentos: o faturamento (negócio fechado) e a saída física (entrega). Cada momento tem a sua nota fiscal.', l:'Convênio s/nº de 15/12/1970, art. 40'},
+   {t:'mc', q:'Como a loja emite a primeira nota, a de simples faturamento?',
+    o:['CFOP 5.922, sem destaque de ICMS','CFOP 5.102, com destaque de ICMS','CFOP 5.117, com destaque de ICMS','Não emite nota: só o recibo do pagamento'],
+    e:'A nota de simples faturamento é facultativa e não leva destaque de ICMS, porque a mercadoria ainda não circulou. O fato gerador do ICMS é a saída.', l:'Convênio s/nº de 15/12/1970, art. 40, caput · LC 87/1996, art. 12, I'},
+   {t:'mc', q:'Passados 60 dias, a cozinha vai ser entregue. Como emitir a nota que acompanha a mercadoria?',
+    o:['CFOP 5.117, com destaque de ICMS, citando a nota de simples faturamento','CFOP 5.922 de novo, agora com destaque de ICMS','CFOP 5.949, sem destaque, pois o imposto já foi pago','Não precisa de nota: a primeira já vale para o transporte'],
+    e:'É na remessa que o ICMS é destacado. A nota informa "Remessa - entrega futura" e referencia número, data e valor da nota de faturamento. Se a loja fabricasse o móvel, o CFOP seria 5.116.', l:'Convênio s/nº de 15/12/1970, art. 40, § 1º'},
+   {t:'mc', q:'O comprador é uma empresa contribuinte. Em qual nota ele toma o crédito de ICMS?',
+    o:['Na nota de remessa (entrada com CFOP 1.117), que é a que tem o imposto destacado','Na nota de simples faturamento (CFOP 1.922)','Nas duas, metade em cada','Em nenhuma: entrega futura não dá crédito'],
+    e:'A nota de faturamento entra com CFOP 1.922, sem crédito. O crédito vem com a entrada efetiva da mercadoria, pela nota de remessa.', l:'LC 87/1996, art. 20 · Convênio s/nº de 15/12/1970, anexo do CFOP'},
+   {t:'match', q:'Feche o assunto: ligue cada nota ao CFOP.',
+    ops:['1.117','1.922','5.116','5.117','5.922'],
+    itens:[['Vendedor: simples faturamento, sem ICMS','5.922'],['Vendedor revendedor: remessa da mercadoria, com ICMS','5.117'],['Vendedor fabricante: remessa da mercadoria, com ICMS','5.116'],['Comprador: lançamento da nota de simples faturamento','1.922'],['Comprador: entrada da mercadoria para revenda','1.117']],
+    e:'Final 922: simples faturamento. Finais 116 e 117: a mercadoria de fato circulando, de produção própria ou de revenda.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP'}
+  ]},
+ {id:'op2', titulo:'Venda à ordem', cliente:'Distribuidora Ponto Certo',
+  intro:'A distribuidora vendeu 200 caixas de piso para uma construtora, mas não tem estoque. Ela compra do fabricante e pede que ele entregue direto na obra. Todos ficam no mesmo estado.',
+  passos:[
+   {t:'mc', q:'Quem são os três personagens da venda à ordem?',
+    o:['Vendedor remetente (fabricante), adquirente originário (distribuidora) e destinatário final (construtora)','Vendedor, transportadora e comprador','Matriz, filial e cliente','Importador, despachante e adquirente'],
+    e:'O adquirente originário compra e revende sem que a mercadoria passe pelo seu estabelecimento. O vendedor remetente entrega direto ao destinatário.', l:'Convênio s/nº de 15/12/1970, art. 40, § 3º'},
+   {t:'mc', q:'Quantas notas fiscais essa operação exige?',
+    o:['Três: uma da distribuidora e duas do fabricante','Uma só, do fabricante para a construtora','Duas: uma de cada vendedor','Quatro: duas de cada vendedor'],
+    e:'A distribuidora fatura para a construtora. O fabricante emite uma nota para acompanhar a mercadoria até a obra e outra para cobrar a venda da distribuidora.', l:'Convênio s/nº de 15/12/1970, art. 40, § 3º'},
+   {t:'match', q:'Ligue cada nota ao CFOP correto.',
+    ops:['1.120','5.119','5.120','5.923'],
+    itens:[['Distribuidora fatura a venda para a construtora, com ICMS','5.120'],['Fabricante: remessa por conta e ordem, que acompanha a mercadoria até a obra, sem ICMS','5.923'],['Fabricante: venda (remessa simbólica) para a distribuidora, com ICMS','5.119'],['Distribuidora lança a compra feita do fabricante','1.120']],
+    e:'5.923 é a nota do transporte. 5.119 é a venda do fabricante. 5.120 é a venda da distribuidora. Se o fabricante vende produção própria, usa 5.118 no lugar de 5.119.', l:'Convênio s/nº de 15/12/1970, art. 40, § 3º, e anexo do CFOP'},
+   {t:'mc', q:'O caminhão sai da fábrica rumo à obra. Qual nota vai com ele?',
+    o:['A nota de remessa por conta e ordem do fabricante para a construtora (5.923), sem destaque de ICMS','A nota de venda do fabricante para a distribuidora (5.119)','A nota da distribuidora (5.120), sozinha','Nenhuma: basta o pedido de compra'],
+    e:'A nota 5.923 cita os dados da nota emitida pela distribuidora. O ICMS do fabricante está na outra nota, a de venda para a distribuidora.', l:'Convênio s/nº de 15/12/1970, art. 40, § 3º, "b", 1'},
+   {t:'mc', q:'A distribuidora tem direito a crédito do ICMS nessa operação?',
+    o:['Sim, pelo ICMS destacado na nota de venda do fabricante (entrada 1.120), e debita o ICMS da sua própria venda','Não, porque a mercadoria nunca entrou no estoque dela','Sim, mas só pela nota de remessa 5.923','Não: na venda à ordem só o fabricante paga ICMS'],
+    e:'A circulação é jurídica, mesmo sem passagem física. A distribuidora se credita na compra e se debita na venda, como em qualquer revenda.', l:'LC 87/1996, arts. 19 e 20'}
+  ]},
+ {id:'op3', titulo:'Remessas que voltam', cliente:'Metalúrgica Aço Forte',
+  intro:'Nem toda nota de saída é venda. A metalúrgica manda máquinas para conserto, peças para demonstração e matéria-prima para terceiros industrializarem.',
+  passos:[
+   {t:'match', q:'Classifique cada remessa, todas dentro do estado.',
+    ops:['1.916','5.901','5.910','5.912','5.915','5.917'],
+    itens:[['Envio de uma máquina para conserto','5.915'],['A máquina volta do conserto','1.916'],['Envio de produto para o cliente conhecer, em demonstração','5.912'],['Envio de brinde ou bonificação','5.910'],['Envio de matéria-prima para outra empresa industrializar','5.901'],['Envio de mercadoria em consignação mercantil','5.917']],
+    e:'O grupo 5.900 reúne saídas que não são venda. Cada remessa tem um CFOP de retorno correspondente, e o fiscal precisa casar os dois.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP'},
+   {t:'mc', q:'A remessa para conserto paga ICMS?',
+    o:['Em regra, não: os estados suspendem o imposto, desde que o bem volte dentro do prazo fixado no regulamento','Sim, sempre, pela alíquota interna','Sim, mas com base reduzida a 50%','Nunca, mesmo que o bem não volte'],
+    e:'Não há transferência de propriedade. A suspensão é condicionada ao retorno no prazo. Cada estado define prazo e condições, então consulte o RICMS.', l:'Regulamento do ICMS de cada estado · CFOP 5.915 e 1.916'},
+   {t:'mc', q:'Na industrialização por encomenda, como o industrializador devolve o produto pronto?',
+    o:['Uma nota com dois CFOPs: 5.902 para o retorno do insumo recebido e 5.124 para o valor cobrado pela industrialização','Uma nota de venda comum, CFOP 5.101, pelo valor total','Uma nota 5.949 sem valores','Não emite nota: quem emite é o encomendante'],
+    e:'O 5.902 devolve simbolicamente o que foi recebido. O 5.124 cobra mão de obra e materiais aplicados, e é sobre ele que recai o ICMS quando devido.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP · Convênio AE-15/74'},
+   {t:'mc', q:'A matéria-prima enviada para industrialização não voltou no prazo da suspensão. O que acontece?',
+    o:['A suspensão cai e o ICMS passa a ser exigido desde a data da remessa, com acréscimos','Nada: a suspensão é renovada automaticamente','A mercadoria é considerada doada','O industrializador passa a dever o imposto no lugar do remetente'],
+    e:'Suspensão não é isenção: é imposto adiado sob condição. Por isso o fiscal mantém um controle de remessas em aberto e seus prazos.', l:'Convênio AE-15/74 · Regulamento do ICMS de cada estado'},
+   {t:'mc', q:'Quando usar o CFOP 5.949, "outra saída não especificada"?',
+    o:['Só quando nenhum outro CFOP descreve a operação','Sempre que houver dúvida, por ser o mais seguro','Em toda remessa sem ICMS','Nas vendas para consumidor final'],
+    e:'O 5.949 é o último recurso. Usado em excesso, chama a atenção do fisco e esconde operações que têm tratamento próprio.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP'}
+  ]},
+ {id:'op4', titulo:'Filiais, devoluções e complementos', cliente:'Casa das Ferragens',
+  intro:'A loja abriu uma filial em outro estado e o movimento de notas ficou mais variado: transferências, devoluções e nota emitida com valor a menor.',
+  passos:[
+   {t:'mc', q:'A matriz manda mercadoria de revenda para a filial em outro estado. Qual CFOP?',
+    o:['6.152, transferência de mercadoria adquirida de terceiros','6.102, venda de mercadoria adquirida de terceiros','6.949, outra saída','5.152, transferência dentro do estado'],
+    e:'Transferência é saída entre estabelecimentos do mesmo titular. Para produção própria, o CFOP é 6.151.', l:'Convênio s/nº de 15/12/1970, anexo do CFOP'},
+   {t:'mc', q:'Incide ICMS nessa transferência entre matriz e filial?',
+    o:['Não incide, mas o crédito de ICMS da entrada pode acompanhar a mercadoria para o estabelecimento de destino','Incide normalmente, como se fosse venda','Incide só a diferença de alíquotas','Não incide, e o crédito da entrada deve ser estornado'],
+    e:'O STF decidiu que não há fato gerador sem troca de titularidade. A lei foi ajustada e garante a transferência do crédito entre os estabelecimentos.', l:'STF, ADC 49 · LC 87/1996, art. 12, I e § 4º (LC 204/2023) · Convênio ICMS 109/2024'},
+   {t:'mc', q:'A loja vai devolver ao fornecedor uma mercadoria com defeito. Como deve ser a nota de devolução?',
+    o:['Com a mesma base de cálculo e alíquota da nota de compra, finalidade "devolução" e a chave da nota original referenciada','Com a alíquota interna atual, mesmo que diferente da nota de compra','Sem destaque de imposto, apenas com o valor da mercadoria','Como venda normal, CFOP 5.102'],
+    e:'A devolução anula a operação anterior, então espelha a tributação da nota de origem. O CFOP é 5.202 (ou 6.202) e a finalidade da NF-e é a 4.', l:'Ajuste SINIEF 07/05 · Regulamento do ICMS de cada estado'},
+   {t:'mc', q:'Uma nota de venda saiu com o preço menor que o correto e o prazo de cancelamento já passou. Como corrigir?',
+    o:['Emitir nota fiscal complementar com a diferença de valor e de imposto','Emitir carta de correção com o valor certo','Cancelar a nota mesmo fora do prazo','Emitir outra nota cheia e ignorar a primeira'],
+    e:'A nota complementar (finalidade 2) acrescenta valor ou imposto à nota original. Carta de correção não altera valores.', l:'Convênio s/nº de 15/12/1970, art. 21, § 1º · Ajuste SINIEF 07/05, cláusula décima quarta-A'}
+  ]}
+ ]},
+
+{id:'lp', cod:'T4', nome:'Lucro Presumido', desc:'Percentuais de presunção, IRPJ, adicional, CSLL, PIS e Cofins.', base:'Lei 9.249/1995 · Lei 9.430/1996 · Lei 9.718/1998',
+ missoes:[
+ {id:'lp1', titulo:'Presumindo o lucro', cliente:'Comercial Rio Branco',
+  intro:'Fechou o trimestre de um atacadista no Lucro Presumido. Aqui o fisco presume qual foi o lucro, aplicando um percentual sobre a receita.',
+  passos:[
+   {t:'mc', q:'Quem pode optar pelo Lucro Presumido?',
+    o:['Empresa com receita bruta de até R$ 78 milhões no ano anterior e que não seja obrigada ao Lucro Real','Qualquer empresa, sem limite de receita','Só empresas com receita de até R$ 4,8 milhões','Só empresas prestadoras de serviço'],
+    e:'O limite é de R$ 78 milhões no ano anterior, ou R$ 6,5 milhões por mês de atividade. Bancos, por exemplo, são obrigados ao Lucro Real.', l:'Lei 9.718/1998, arts. 13 e 14'},
+   {t:'match', q:'Ligue cada atividade ao seu percentual de presunção do IRPJ.',
+    ops:['1,6%','8%','16%','32%'],
+    itens:[['Revenda de mercadorias','8%'],['Prestação de serviços em geral','32%'],['Transporte de cargas','8%'],['Transporte de passageiros','16%'],['Revenda de combustíveis','1,6%']],
+    e:'Regra geral: 8%. Serviços em geral: 32%. Transporte de carga fica nos 8%; os demais transportes, 16%. Revenda de combustível: 1,6%.', l:'Lei 9.249/1995, art. 15'},
+   {t:'num', q:'O atacadista faturou R$ 600.000,00 no trimestre. Qual a base de cálculo do IRPJ?', u:'R$',
+    d:[['Receita bruta do trimestre','R$ 600.000,00'],['Presunção (comércio)','8%']], r:48000,
+    h:'Base do IRPJ = receita bruta × percentual de presunção',
+    e:'600.000 × 8% = R$ 48.000,00 de lucro presumido.', l:'Lei 9.249/1995, art. 15 · Lei 9.430/1996, art. 25'},
+   {t:'num', q:'Qual o IRPJ do trimestre?', u:'R$',
+    d:[['Base de cálculo','R$ 48.000,00'],['Alíquota','15%'],['Adicional','10% sobre o que passar de R$ 60.000,00 no trimestre']], r:7200,
+    h:'IRPJ = base × 15%. O adicional só existe se a base passar de R$ 60.000 no trimestre.',
+    e:'48.000 × 15% = R$ 7.200,00. A base ficou abaixo de R$ 60.000, então não há adicional.', l:'Lei 9.249/1995, art. 3º'},
+   {t:'num', q:'E a CSLL do mesmo trimestre?', u:'R$',
+    d:[['Receita bruta do trimestre','R$ 600.000,00'],['Presunção da CSLL (comércio)','12%'],['Alíquota','9%']], r:6480,
+    h:'CSLL = receita × 12% × 9%',
+    e:'Base: 600.000 × 12% = 72.000. CSLL: 72.000 × 9% = R$ 6.480,00. Repare que a presunção da CSLL (12%) é diferente da do IRPJ (8%).', l:'Lei 9.249/1995, art. 20 · Lei 7.689/1988, art. 3º'}
+  ]},
+ {id:'lp2', titulo:'O adicional de 10%', cliente:'Vértice Consultoria',
+  intro:'Agora uma consultoria. Em serviços a presunção é bem maior, e o adicional do IRPJ aparece com facilidade.',
+  passos:[
+   {t:'num', q:'A consultoria faturou R$ 300.000,00 no trimestre. Qual a base de cálculo do IRPJ?', u:'R$',
+    d:[['Receita bruta do trimestre','R$ 300.000,00'],['Presunção (serviços)','32%']], r:96000,
+    h:'Base = receita × 32%', e:'300.000 × 32% = R$ 96.000,00.', l:'Lei 9.249/1995, art. 15, § 1º, III, "a"'},
+   {t:'num', q:'Qual o valor do adicional do IRPJ?', u:'R$',
+    d:[['Base de cálculo','R$ 96.000,00'],['Limite trimestral','R$ 60.000,00'],['Adicional','10%']], r:3600,
+    h:'Adicional = (base − 60.000) × 10%',
+    e:'(96.000 − 60.000) × 10% = R$ 3.600,00. O limite é de R$ 20.000 por mês, ou seja, R$ 60.000 no trimestre.', l:'Lei 9.249/1995, art. 3º, § 1º'},
+   {t:'num', q:'Qual o IRPJ total do trimestre?', u:'R$',
+    d:[['Base de cálculo','R$ 96.000,00'],['Alíquota','15%'],['Adicional já calculado','R$ 3.600,00']], r:18000,
+    h:'IRPJ total = base × 15% + adicional',
+    e:'96.000 × 15% = 14.400. Somando o adicional de 3.600: R$ 18.000,00.', l:'Lei 9.249/1995, art. 3º'},
+   {t:'mc', q:'Quando vence o IRPJ trimestral?',
+    o:['No último dia útil do mês seguinte ao fim do trimestre, em quota única ou em até 3 quotas mensais','No dia 20 do mês seguinte, sempre em quota única','No dia 25 de cada mês do trimestre','Junto com a ECF, em julho do ano seguinte'],
+    e:'Pode ser dividido em até 3 quotas mensais, cada uma de no mínimo R$ 1.000,00. A segunda e a terceira têm juros. O mesmo vale para a CSLL.', l:'Lei 9.430/1996, art. 5º'},
+   {t:'mc', q:'Outro cliente do escritório, também no Lucro Presumido, fatura R$ 8 milhões por ano. O que mudou para ele em 2026?',
+    o:['Os percentuais de presunção ficaram 10% maiores sobre a parte da receita anual que passa de R$ 5 milhões','Ele foi obrigado a migrar para o Lucro Real','A alíquota do IRPJ subiu de 15% para 25%','Nada: a mudança só vale para o Simples Nacional'],
+    e:'A LC 224/2025 reduziu benefícios fiscais federais e tratou o Lucro Presumido como um deles: sobre a receita anual acima de R$ 5 milhões, a presunção de 8% vira 8,8% e a de 32% vira 35,2%. Confira a regulamentação da Receita Federal antes de apurar.', l:'LC 224/2025'}
+  ]},
+ {id:'lp3', titulo:'PIS e Cofins', cliente:'Comercial Rio Branco',
+  intro:'Todo mês tem PIS e Cofins. O regime de apuração depende de como a empresa paga o Imposto de Renda.',
+  passos:[
+   {t:'mc', q:'O atacadista está no Lucro Presumido. Como ele apura PIS e Cofins?',
+    o:['Regime cumulativo: 0,65% de PIS e 3% de Cofins sobre o faturamento, sem créditos','Regime não cumulativo: 1,65% e 7,6%, com créditos','Não paga: já estão incluídos no IRPJ','Paga 3,65% só sobre o lucro presumido'],
+    e:'Empresa do Lucro Presumido fica no regime cumulativo: alíquota menor, mas sem direito a crédito sobre as compras.', l:'Lei 9.718/1998, arts. 2º e 3º · Lei 10.833/2003, art. 10, II · Lei 10.637/2002, art. 8º, II'},
+   {t:'num', q:'O faturamento do mês foi de R$ 100.000,00. Quanto dá PIS mais Cofins?', u:'R$',
+    d:[['Faturamento','R$ 100.000,00'],['PIS','0,65%'],['Cofins','3%']], r:3650,
+    h:'PIS = faturamento × 0,65%. Cofins = faturamento × 3%. Some os dois.',
+    e:'PIS: R$ 650,00. Cofins: R$ 3.000,00. Total: R$ 3.650,00.', l:'Lei 9.715/1998, art. 8º, I · Lei 9.718/1998, art. 8º'},
+   {t:'mc', q:'E uma empresa do Lucro Real, em regra, como apura?',
+    o:['Regime não cumulativo: 1,65% de PIS e 7,6% de Cofins, descontando créditos sobre insumos e mercadorias','Regime cumulativo: 0,65% e 3%','Só paga se tiver lucro no trimestre','Paga as duas alíquotas somadas, sem crédito'],
+    e:'No não cumulativo a alíquota é maior (9,25% no total), mas a empresa desconta créditos sobre compras para revenda, insumos, energia, aluguéis e outros itens listados em lei.', l:'Lei 10.637/2002, arts. 2º e 3º · Lei 10.833/2003, arts. 2º e 3º'},
+   {t:'mc', q:'O ICMS destacado nas notas de venda entra na base de cálculo do PIS e da Cofins?',
+    o:['Não. O STF decidiu que o ICMS destacado na nota não compõe a base','Sim, sempre: faz parte do faturamento','Só entra para empresas do Lucro Real','Só sai da base o ICMS efetivamente pago no mês'],
+    e:'É a chamada "tese do século". O ICMS não é receita da empresa, só passa pelo caixa. E o valor a excluir é o destacado na nota, não o recolhido.', l:'STF, RE 574.706 (Tema 69) · Lei 14.592/2023'},
+   {t:'mc', q:'Quando vencem o PIS e a Cofins do mês?',
+    o:['Dia 25 do mês seguinte. Se não for dia útil, antecipa','Dia 20 do mês seguinte. Se não for dia útil, prorroga','Último dia útil do mês seguinte','Dia 15 do mês seguinte'],
+    e:'Atenção ao detalhe: PIS e Cofins antecipam quando o dia 25 não é útil. O DAS do Simples faz o contrário e prorroga.', l:'MP 2.158-35/2001, art. 18 (redação da Lei 11.933/2009)'}
+  ]}
+ ]},
+
+{id:'pc', cod:'T5', nome:'PIS e Cofins a fundo', desc:'Monofásicos, CST, alíquota zero, créditos do não cumulativo e importação.', base:'Lei 10.147/2000 · Lei 10.485/2002 · Leis 10.637/2002 e 10.833/2003',
+ missoes:[
+ {id:'pc1', titulo:'Monofásicos', cliente:'Farmácia Bem Viver',
+  intro:'A farmácia paga PIS e Cofins sobre tudo o que vende, inclusive remédios e perfumaria. O dono desconfia que está pagando imposto a mais. Ele tem razão.',
+  passos:[
+   {t:'mc', q:'O que é a tributação monofásica (ou concentrada) de PIS e Cofins?',
+    o:['O fabricante ou importador paga com alíquota maior, e atacadistas e varejistas revendem com alíquota zero','Cada empresa da cadeia paga uma única vez por ano','O imposto é pago só pelo consumidor final','É o nome do regime cumulativo de 3,65%'],
+    e:'A carga de toda a cadeia é concentrada no início. Quem revende não paga de novo. Cobrar PIS e Cofins na revenda é pagar em duplicidade.', l:'Lei 10.147/2000, arts. 1º e 2º'},
+   {t:'match', q:'Quais destes produtos estão no regime monofásico?',
+    ops:['Monofásico','Tributação normal'],
+    itens:[['Medicamentos','Monofásico'],['Perfumes, xampus e produtos de higiene pessoal','Monofásico'],['Autopeças e pneus','Monofásico'],['Gasolina e óleo diesel','Monofásico'],['Roupas e calçados','Tributação normal'],['Móveis','Tributação normal']],
+    e:'O que define é a NCM do produto, não o tipo de loja. Por isso o cadastro de produtos com NCM correta é a base de tudo.', l:'Lei 10.147/2000 · Lei 10.485/2002 · Lei 9.718/1998, art. 4º'},
+   {t:'num', q:'A farmácia está no Lucro Presumido e faturou R$ 100.000,00 no mês, dos quais R$ 60.000,00 em produtos monofásicos. Quanto ela deve de PIS mais Cofins?', u:'R$',
+    d:[['Faturamento total','R$ 100.000,00'],['Receita de monofásicos','R$ 60.000,00'],['PIS + Cofins cumulativo','3,65%']], r:1460,
+    h:'Tire a receita monofásica da base. PIS + Cofins = (faturamento − monofásicos) × 3,65%',
+    e:'(100.000 − 60.000) × 3,65% = R$ 1.460,00. Sem a segregação ela pagaria R$ 3.650,00, ou seja, R$ 2.190,00 a mais no mês.', l:'Lei 10.147/2000, art. 2º'},
+   {t:'mc', q:'Na nota e na EFD-Contribuições, qual CST de PIS e Cofins a farmácia usa na revenda de um monofásico?',
+    o:['04, operação tributável monofásica com revenda a alíquota zero','01, operação tributável com alíquota básica','06, operação tributável a alíquota zero','49, outras operações de saída'],
+    e:'O CST 04 é exclusivo da revenda de monofásicos. O fabricante, que paga a alíquota majorada, usa o CST 02.', l:'IN RFB 1.009/2010 (tabela de CST de PIS e Cofins)'},
+   {t:'mc', q:'Um atacadista do Lucro Real compra autopeças monofásicas para revender. Ele pode tomar crédito de PIS e Cofins nessa compra?',
+    o:['Não. A lei veda o crédito na aquisição de monofásicos para revenda, e o STJ confirmou','Sim, crédito integral de 9,25%','Sim, pela alíquota majorada paga pelo fabricante','Sim, mas só da Cofins'],
+    e:'Como a revenda sai com alíquota zero, não há débito a compensar. O STJ fechou a questão em recurso repetitivo.', l:'Lei 10.833/2003, art. 3º, I, "b" · STJ, Tema 1.093'},
+   {t:'num', q:'Outra farmácia, do Simples Nacional, vendeu R$ 20.000,00 em monofásicos no mês. Quanto ela economiza no DAS ao segregar essa receita no PGDAS-D?', u:'R$', tol:0.02,
+    d:[['Receita de monofásicos','R$ 20.000,00'],['Alíquota efetiva do DAS','7,19%'],['Fatia de PIS + Cofins dentro do DAS','15,5% (Anexo I, 3ª faixa)']], r:222.89,
+    h:'Economia = receita monofásica × alíquota efetiva × fatia de PIS e Cofins',
+    e:'20.000 × 7,19% × 15,5% = R$ 222,89 por mês. Parece pouco, mas em 5 anos passa de R$ 13 mil, e o que foi pago a mais pode ser recuperado.', l:'LC 123/2006, art. 18, § 4º-A, I, e Anexo I'}
+  ]},
+ {id:'pc2', titulo:'CST, alíquota zero e créditos', cliente:'Supermercado Bom Preço',
+  intro:'O supermercado está no Lucro Real, regime não cumulativo. Aqui cada produto pode ter um tratamento diferente, e os créditos fazem toda a diferença.',
+  passos:[
+   {t:'match', q:'Ligue cada saída ao CST de PIS e Cofins.',
+    ops:['01','02','04','06','08'],
+    itens:[['Venda comum, tributada pela alíquota básica','01'],['Fabricante vendendo produto monofásico, com alíquota diferenciada','02'],['Revenda de produto monofásico','04'],['Venda de arroz e feijão, com alíquota zero','06'],['Exportação, operação sem incidência','08']],
+    e:'O CST conta ao fisco por que aquela receita foi ou não tributada. CST errado gera cobrança indevida ou autuação.', l:'IN RFB 1.009/2010 · Lei 10.925/2004, art. 1º · Lei 10.833/2003, art. 6º'},
+   {t:'num', q:'Apure PIS mais Cofins do mês no regime não cumulativo.', u:'R$',
+    d:[['Receita tributada','R$ 200.000,00'],['Compras para revenda com direito a crédito','R$ 120.000,00'],['Energia elétrica','R$ 5.000,00'],['PIS + Cofins','9,25%']], r:6937.5,
+    h:'Débito = receita × 9,25%. Crédito = (compras + energia) × 9,25%. A pagar = débito − crédito',
+    e:'Débito: 18.500,00. Crédito: 125.000 × 9,25% = 11.562,50. A pagar: R$ 6.937,50.', l:'Lei 10.637/2002, arts. 2º e 3º · Lei 10.833/2003, arts. 2º e 3º'},
+   {t:'mc', q:'Para uma indústria ou prestadora de serviço, o que conta como insumo que gera crédito?',
+    o:['Tudo o que é essencial ou relevante para a atividade da empresa, conforme decidiu o STJ','Só a matéria-prima que se incorpora fisicamente ao produto','Qualquer despesa dedutível do Imposto de Renda','Só o que estiver listado em instrução normativa'],
+    e:'O STJ afastou o conceito restrito da Receita. O teste é: sem aquele item a atividade fica impossível ou perde qualidade substancial? Comércio não tem crédito de insumo, só de mercadoria para revenda e dos demais itens da lei.', l:'STJ, REsp 1.221.170 (Temas 779 e 780) · IN RFB 2.121/2022'},
+   {t:'mc', q:'O supermercado vende arroz com alíquota zero. Ele perde os créditos ligados a essa venda, como energia e aluguel?',
+    o:['Não. Vendas com alíquota zero, isenção, suspensão ou não incidência não impedem manter os créditos','Sim, precisa estornar todos os créditos','Mantém só metade','Mantém apenas os créditos de PIS'],
+    e:'A manutenção do crédito é regra expressa. Cuidado para não confundir: na compra de monofásico para revenda o crédito nem chega a existir.', l:'Lei 11.033/2004, art. 17'},
+   {t:'mc', q:'O supermercado teve rendimentos de aplicação financeira. No regime não cumulativo, como são tributados?',
+    o:['PIS de 0,65% e Cofins de 4%','PIS de 1,65% e Cofins de 7,6%','Alíquota zero','PIS de 0,65% e Cofins de 3%'],
+    e:'Receitas financeiras têm alíquotas próprias no não cumulativo. No regime cumulativo, em regra, elas ficam fora da base das empresas não financeiras.', l:'Decreto 8.426/2015, art. 1º'},
+   {t:'mc', q:'O supermercado vai importar azeite. Quais as alíquotas básicas de PIS-Importação e Cofins-Importação?',
+    o:['2,1% e 9,65%','1,65% e 7,6%','0,65% e 3%','Não incidem na importação'],
+    e:'Na importação as alíquotas são maiores que as do mercado interno. Para quem está no não cumulativo, o valor pago gera crédito.', l:'Lei 10.865/2004, arts. 8º e 15'}
+  ]}
+ ]},
+
+{id:'rt', cod:'T6', nome:'Retenções e ISS', desc:'IRRF, CSRF, INSS retido e as regras do ISS.', base:'Lei 10.833/2003 · LC 116/2003 · Lei 8.212/1991',
+ missoes:[
+ {id:'rt1', titulo:'Quanto reter?', cliente:'Metalúrgica Aço Forte',
+  intro:'A metalúrgica contratou uma consultoria e recebeu a nota de serviço. Antes de pagar, você precisa calcular o que fica retido.',
+  passos:[
+   {t:'mc', q:'Uma pessoa jurídica paga outra por serviço de consultoria. Qual a alíquota do Imposto de Renda retido na fonte?',
+    o:['1,5%','1%','4,65%','11%'],
+    e:'Serviços de natureza profissional prestados por pessoa jurídica a outra pessoa jurídica têm IRRF de 1,5%.', l:'Decreto 9.580/2018 (RIR), art. 714'},
+   {t:'mc', q:'Além do IR, há a retenção das contribuições (CSRF). Qual a alíquota e do que ela é formada?',
+    o:['4,65%: PIS 0,65%, Cofins 3% e CSLL 1%','3,65%: PIS 0,65% e Cofins 3%','9,25%: PIS 1,65% e Cofins 7,6%','6,15%: IR 1,5% e contribuições 4,65%'],
+    e:'A CSRF soma 4,65% e vale para serviços profissionais, limpeza, conservação, segurança, vigilância e outros listados na lei.', l:'Lei 10.833/2003, arts. 30 e 31'},
+   {t:'num', q:'A nota da consultoria é de R$ 10.000,00 e o prestador está no Lucro Presumido. Quanto reter de tributos federais, no total?', u:'R$',
+    d:[['Valor do serviço','R$ 10.000,00'],['IRRF','1,5%'],['CSRF','4,65%']], r:615,
+    h:'Retenção total = valor × 1,5% + valor × 4,65%',
+    e:'IRRF: R$ 150,00. CSRF: R$ 465,00. Total: R$ 615,00. O prestador recebe R$ 9.385,00, sem contar o ISS.', l:'Decreto 9.580/2018, art. 714 · Lei 10.833/2003, art. 30'},
+   {t:'mc', q:'E se o prestador fosse optante pelo Simples Nacional?',
+    o:['Não se retém IRRF nem CSRF','Retém normalmente, sem diferença','Retém só a CSRF de 4,65%','Retém pela metade'],
+    e:'Pagamentos a optantes do Simples estão fora dessas duas retenções. Por isso a nota deve informar a opção, e o tomador deve conferir.', l:'Lei 10.833/2003, art. 32, III · IN RFB 765/2007, art. 1º'},
+   {t:'mc', q:'Chega uma nota de R$ 200,00 de um prestador do Lucro Presumido. A CSRF seria de R$ 9,30. O que fazer?',
+    o:['Não reter: retenção de valor igual ou inferior a R$ 10,00 é dispensada','Reter os R$ 9,30 normalmente','Acumular e reter quando passar de R$ 5.000,00 no mês','Reter o mínimo de R$ 10,00'],
+    e:'A CSRF de até R$ 10,00 é dispensada. O mesmo vale para o IRRF, que aqui seria de R$ 3,00. O antigo limite de R$ 5.000,00 por mês acabou em 2015.', l:'Lei 10.833/2003, art. 31, § 3º · Lei 9.430/1996, art. 67'}
+  ]},
+ {id:'rt2', titulo:'ISS: onde e quanto', cliente:'Construtora Pedra Firme',
+  intro:'Um cliente presta serviços em vários municípios. Você precisa descobrir para onde vai o ISS e o que mais fica retido na nota.',
+  passos:[
+   {t:'mc', q:'Como regra geral, a qual município o ISS é devido?',
+    o:['Ao município do estabelecimento do prestador','Ao município do tomador do serviço','Ao município onde a nota foi impressa','À capital do estado'],
+    e:'A regra é o local do estabelecimento prestador. A lei lista exceções em que o imposto vai para o local da prestação.', l:'LC 116/2003, art. 3º, caput'},
+   {t:'mc', q:'A construtora, com sede em Joinville, executa uma obra em Blumenau. Para onde vai o ISS?',
+    o:['Para Blumenau, local da obra','Para Joinville, sede da construtora','Metade para cada município','Para o município do dono do terreno'],
+    e:'Construção civil é uma das exceções: o ISS é devido no local da obra. É comum a prefeitura do local exigir a retenção pelo tomador.', l:'LC 116/2003, art. 3º, III, e art. 6º'},
+   {t:'mc', q:'Quais são a alíquota mínima e a máxima do ISS?',
+    o:['Mínima de 2% e máxima de 5%','Mínima de 1% e máxima de 10%','Não há mínima; a máxima é 5%','Mínima de 2% e sem máxima'],
+    e:'Cada município define a sua alíquota dentro desse intervalo. A mínima de 2% existe para frear a guerra fiscal entre cidades.', l:'LC 116/2003, art. 8º, II, e art. 8º-A'},
+   {t:'num', q:'Uma empresa de limpeza cede mão de obra e emite nota de R$ 20.000,00. Quanto o tomador retém de INSS?', u:'R$',
+    d:[['Valor dos serviços','R$ 20.000,00'],['Retenção previdenciária','11%']], r:2200,
+    h:'INSS retido = valor dos serviços × 11%',
+    e:'20.000 × 11% = R$ 2.200,00. O prestador compensa esse valor com as contribuições da própria folha.', l:'Lei 8.212/1991, art. 31 · IN RFB 2.110/2022'},
+   {t:'mc', q:'Onde o tomador declara as retenções federais (IRRF e CSRF) que fez?',
+    o:['Na EFD-Reinf, que alimenta a DCTFWeb. A DIRF foi extinta para fatos a partir de 2025','Na DIRF, entregue todo mês de fevereiro','Só no DARF: não há declaração','Na DEFIS'],
+    e:'As retenções entram na EFD-Reinf (eventos da série R-4000) e os débitos seguem para a DCTFWeb, de onde sai o DARF.', l:'IN RFB 2.043/2021 · IN RFB 2.181/2024'}
+  ]}
+ ]},
+
+{id:'pz', cod:'T7', nome:'Prazos e multas', desc:'Calendário de obrigações, juros, multas e os cinco anos do fisco.', base:'Lei 9.430/1996 · CTN',
+ missoes:[
+ {id:'pz1', titulo:'Calendário do fiscal', cliente:'Carteira do escritório',
+  intro:'Seu coordenador pediu para montar o calendário do setor. Prazo perdido vira multa para o cliente e dor de cabeça para o escritório.',
+  passos:[
+   {t:'match', q:'Ligue cada obrigação ao seu prazo.',
+    ops:['Dia 20 do mês seguinte','Dia 25 do mês seguinte','Último dia útil do mês seguinte','10º dia útil do 2º mês seguinte','31 de março','Último dia útil de julho'],
+    itens:[['Pagamento do DAS (Simples Nacional)','Dia 20 do mês seguinte'],['Pagamento de PIS e Cofins','Dia 25 do mês seguinte'],['Entrega da DCTFWeb','Último dia útil do mês seguinte'],['Entrega da EFD-Contribuições','10º dia útil do 2º mês seguinte'],['Entrega da DEFIS (Simples Nacional)','31 de março'],['Entrega da ECF','Último dia útil de julho']],
+    e:'Vale decorar esse esqueleto. A DCTFWeb passou a vencer no último dia útil do mês seguinte em 2025, quando absorveu a antiga DCTF.', l:'Res. CGSN 140/2018, arts. 40 e 72 · IN RFB 1.252/2012, art. 7º · IN RFB 2.237/2024 · IN RFB 2.004/2021'},
+   {t:'mc', q:'Um cliente é MEI. Até quando ele entrega a declaração anual (DASN-SIMEI)?',
+    o:['Até 31 de maio do ano seguinte','Até 31 de março do ano seguinte','Até o último dia útil de julho','MEI não entrega declaração'],
+    e:'A DASN-SIMEI informa a receita do ano anterior e se houve empregado. Atraso gera multa mínima de R$ 50,00.', l:'Resolução CGSN 140/2018, art. 109'},
+   {t:'mc', q:'E a EFD ICMS/IPI (o SPED Fiscal)? Qual o prazo de entrega?',
+    o:['O prazo é definido pela legislação de cada estado','Dia 25 do mês seguinte, em todo o país','Último dia útil de julho','10º dia útil do 2º mês seguinte'],
+    e:'A EFD ICMS/IPI é nacional no formato, mas cada estado fixa a data de entrega. Sempre confira o regulamento do ICMS do estado do cliente.', l:'Ajuste SINIEF 02/2009, cláusula décima segunda'}
+  ]},
+ {id:'pz2', titulo:'O preço do atraso', cliente:'Vértice Consultoria',
+  intro:'O cliente esqueceu de pagar um DARF e quer saber quanto vai custar. Aproveite para entender cada tipo de multa.',
+  passos:[
+   {t:'mc', q:'Como é calculada a multa de mora de um tributo federal pago em atraso?',
+    o:['0,33% por dia de atraso, limitada a 20%','2% ao mês, sem limite','20% fixos, desde o primeiro dia','75% sobre o valor do tributo'],
+    e:'A contagem começa no primeiro dia útil depois do vencimento e para no dia do pagamento. O teto de 20% é atingido com 61 dias.', l:'Lei 9.430/1996, art. 61, §§ 1º e 2º'},
+   {t:'num', q:'Um DARF de R$ 10.000,00 foi pago com 30 dias de atraso. Qual a multa de mora?', u:'R$',
+    d:[['Valor do tributo','R$ 10.000,00'],['Dias de atraso','30'],['Multa','0,33% ao dia, teto de 20%']], r:990,
+    h:'Multa = valor × 0,33% × dias de atraso, limitada a 20% do valor',
+    e:'0,33% × 30 = 9,9%. Multa: 10.000 × 9,9% = R$ 990,00.', l:'Lei 9.430/1996, art. 61'},
+   {t:'num', q:'E se o atraso fosse de 90 dias?', u:'R$',
+    d:[['Valor do tributo','R$ 10.000,00'],['Dias de atraso','90']], r:2000,
+    h:'0,33% × 90 daria 29,7%. Lembre do teto.',
+    e:'O cálculo daria 29,7%, mas a multa de mora para em 20%: R$ 2.000,00. Os juros continuam correndo.', l:'Lei 9.430/1996, art. 61, § 2º'},
+   {t:'mc', q:'Além da multa, há juros. Como são calculados?',
+    o:['Taxa Selic acumulada desde o mês seguinte ao vencimento até o mês anterior ao pagamento, mais 1% no mês do pagamento','1% ao mês, fixo','Selic do dia do vencimento, uma única vez','Não há juros quando já existe multa'],
+    e:'Quem paga atrasado ainda dentro do mês do vencimento não tem juros. Quem paga no mês seguinte tem 1%.', l:'Lei 9.430/1996, art. 61, § 3º, e art. 5º, § 3º'},
+   {t:'mc', q:'O cliente também entregou a DCTFWeb com atraso. Qual a multa?',
+    o:['2% ao mês sobre os tributos declarados, limitada a 20%, com mínimo de R$ 500,00 (R$ 200,00 se inativa)','R$ 50,00 fixos','0,33% ao dia sobre o faturamento','Não há multa se os tributos foram pagos em dia'],
+    e:'Multa por atraso na entrega não depende de ter pago o tributo. E há redução de 50% se entregar antes de qualquer procedimento de ofício.', l:'Lei 10.426/2002, art. 7º · Lei 8.212/1991, art. 32-A'},
+   {t:'mc', q:'E se o cliente não declara nem paga, e a Receita descobre em fiscalização?',
+    o:['Multa de ofício de 75% sobre o tributo, além dos juros','A mesma multa de mora de 20%','Só os juros Selic','Multa de 10% por se tratar da primeira infração'],
+    e:'A multa de ofício é de 75%. Em caso de fraude, sonegação ou conluio ela é qualificada e sobe para 100%, podendo chegar a 150% na reincidência.', l:'Lei 9.430/1996, art. 44, I e § 1º (redação da Lei 14.689/2023)'},
+   {t:'mc', q:'O cliente declarou o tributo na DCTFWeb, mas pagou atrasado, antes de qualquer cobrança. Ele alega denúncia espontânea para não pagar a multa de mora. Funciona?',
+    o:['Não. Para tributo já declarado e pago fora do prazo, a denúncia espontânea não se aplica','Sim. Pagou antes da fiscalização, fica livre de qualquer multa','Sim, mas só afasta metade da multa','Só funciona se o atraso for menor que 30 dias'],
+    e:'A denúncia espontânea do art. 138 do CTN vale quando o contribuinte confessa e paga algo que o fisco ainda não conhecia. Se já estava declarado, o fisco já sabia.', l:'CTN, art. 138 · STJ, Súmula 360'}
+  ]},
+ {id:'pz3', titulo:'Cinco anos', cliente:'Arquivo do escritório',
+  intro:'O estagiário quer jogar fora caixas de documentos antigos para abrir espaço. Antes disso, uma conversa sobre decadência e prescrição.',
+  passos:[
+   {t:'mc', q:'Quanto tempo o fisco tem para lançar um tributo que o contribuinte não declarou?',
+    o:['5 anos, contados do primeiro dia do ano seguinte àquele em que o lançamento poderia ter sido feito','10 anos, contados do fato gerador','2 anos, contados da entrega da declaração','Não há prazo'],
+    e:'É a decadência. Para tributo declarado e pago antecipadamente (lançamento por homologação), os 5 anos contam do fato gerador.', l:'CTN, art. 173, I, e art. 150, § 4º'},
+   {t:'mc', q:'Depois de constituído o crédito tributário, quanto tempo o fisco tem para cobrar na Justiça?',
+    o:['5 anos da constituição definitiva do crédito','5 anos do fato gerador','20 anos','Enquanto a empresa existir'],
+    e:'É a prescrição. Decadência é perder o direito de lançar. Prescrição é perder o direito de cobrar.', l:'CTN, art. 174'},
+   {t:'mc', q:'Então, até quando o escritório deve guardar livros e documentos fiscais do cliente?',
+    o:['Até que prescrevam os créditos tributários das operações a que se referem','Por 1 ano depois da entrega das declarações','Até o encerramento da empresa','Por 5 anos contados da abertura da empresa'],
+    e:'Na prática o mínimo é 5 anos, mas parcelamentos, processos e prejuízos fiscais em uso esticam esse prazo. Na dúvida, não descarte.', l:'CTN, art. 195, parágrafo único'}
+  ]}
+ ]},
+
+{id:'rf', cod:'T8', nome:'Reforma Tributária', desc:'IBS, CBS, Imposto Seletivo, o ano de teste de 2026 e a transição.', base:'EC 132/2023 · LC 214/2025',
+ missoes:[
+ {id:'rf1', titulo:'Os novos tributos', cliente:'Treinamento interno',
+  intro:'O escritório inteiro está estudando a Reforma Tributária do consumo. Você foi escalado para explicar o básico à equipe.',
+  passos:[
+   {t:'match', q:'Ligue cada tributo novo ao seu papel.',
+    ops:['Substitui PIS e Cofins','Substitui ICMS e ISS','Incide sobre bens e serviços prejudiciais à saúde ou ao meio ambiente'],
+    itens:[['CBS, Contribuição sobre Bens e Serviços','Substitui PIS e Cofins'],['IBS, Imposto sobre Bens e Serviços','Substitui ICMS e ISS'],['IS, Imposto Seletivo','Incide sobre bens e serviços prejudiciais à saúde ou ao meio ambiente']],
+    e:'CBS e IBS formam o IVA dual, com as mesmas regras e a mesma base. A CBS é federal. O IBS pertence a estados e municípios.', l:'EC 132/2023 · CF, arts. 156-A, 195, V, e 153, VIII'},
+   {t:'mc', q:'De quem é a competência do IBS?',
+    o:['Compartilhada entre estados, Distrito Federal e municípios, com gestão pelo Comitê Gestor do IBS','Só da União','Só dos estados','De cada município, com lei própria para cada um'],
+    e:'Uma lei nacional única define o imposto. Cada ente fixa apenas a sua alíquota. A arrecadação e a distribuição ficam com o Comitê Gestor.', l:'CF, arts. 156-A e 156-B'},
+   {t:'mc', q:'O IBS segue o princípio do destino. O que isso quer dizer?',
+    o:['O imposto fica com o estado e o município onde o bem ou serviço é consumido','O imposto fica com o estado onde a mercadoria é fabricada','O imposto é dividido igualmente entre origem e destino','O imposto é pago só na exportação'],
+    e:'Hoje boa parte do ICMS fica na origem, o que alimenta a guerra fiscal. Com a cobrança no destino, dar benefício para atrair fábrica perde o sentido.', l:'CF, art. 156-A, § 1º, VII · LC 214/2025, art. 11'},
+   {t:'mc', q:'Diferente do ICMS, o IBS e a CBS são calculados "por fora". O que muda?',
+    o:['O tributo não entra na sua própria base de cálculo: soma-se ao preço','O tributo passa a ser cobrado só do vendedor','O tributo é calculado fora do país','Nada: é só uma mudança de nome'],
+    e:'Produto de R$ 100,00 com alíquota de 10% custa R$ 110,00, e o imposto é exatamente 10% do preço. No ICMS por dentro a conta era menos transparente.', l:'LC 214/2025, art. 12, § 2º'}
+  ]},
+ {id:'rf2', titulo:'2026, o ano de teste', cliente:'Loja Onda Azul',
+  intro:'Desde janeiro de 2026 as notas têm campos de IBS e CBS. O cliente quer entender o que são esses valores e se precisa pagar.',
+  passos:[
+   {t:'mc', q:'Quais são as alíquotas de teste em 2026?',
+    o:['CBS de 0,9% e IBS de 0,1%','CBS de 8,8% e IBS de 17,7%','CBS de 0,1% e IBS de 0,9%','Zero para os dois: 2026 é só simulação'],
+    e:'Somam 1%. O objetivo é testar sistemas e medir a arrecadação para calibrar as alíquotas definitivas.', l:'ADCT, art. 125 · LC 214/2025, art. 343 e seguintes'},
+   {t:'num', q:'Uma nota de R$ 10.000,00 emitida em 2026 deve destacar quanto de CBS mais IBS?', u:'R$',
+    d:[['Valor da operação','R$ 10.000,00'],['CBS','0,9%'],['IBS','0,1%']], r:100,
+    h:'CBS = valor × 0,9%. IBS = valor × 0,1%. Some os dois.',
+    e:'CBS: R$ 90,00. IBS: R$ 10,00. Total: R$ 100,00.', l:'ADCT, art. 125'},
+   {t:'mc', q:'A loja precisa pagar esse 1% a mais em 2026?',
+    o:['Em regra, não. Quem cumpre as obrigações acessórias fica dispensado do recolhimento, e o valor pago é compensável com PIS e Cofins','Sim, é um aumento de carga de 1%','Sim, mas só as empresas do Simples','Não, e também não precisa preencher os campos na nota'],
+    e:'A dispensa depende de preencher certo os documentos fiscais. Por isso 2026 é ano de ajustar cadastro de produtos, sistema emissor e classificação tributária.', l:'ADCT, art. 125, §§ 1º a 4º · LC 214/2025, art. 348'},
+   {t:'match', q:'Monte a linha do tempo da transição.',
+    ops:['2026','2027','2029 a 2032','2033'],
+    itens:[['Ano de teste, com CBS de 0,9% e IBS de 0,1%','2026'],['CBS entra em vigor de verdade; PIS e Cofins são extintos; começa o Imposto Seletivo','2027'],['ICMS e ISS diminuem a cada ano, enquanto o IBS aumenta','2029 a 2032'],['ICMS e ISS deixam de existir','2033'],],
+    e:'Durante a transição o fiscal convive com os dois sistemas ao mesmo tempo. É trabalho dobrado, e conhecimento valorizado.', l:'ADCT, arts. 125 a 129'}
+  ]},
+ {id:'rf3', titulo:'Crédito, split e Simples', cliente:'Empório Sabor da Serra',
+  intro:'O dono do empório ouviu no rádio sobre split payment, cashback e fim do Simples. Hora de separar o que é verdade.',
+  passos:[
+   {t:'mc', q:'Como funciona o crédito no IBS e na CBS?',
+    o:['Crédito amplo: quase tudo o que a empresa compra para a atividade gera crédito, menos o que é de uso e consumo pessoal','Só gera crédito a mercadoria para revenda','Só gera crédito o insumo que se incorpora ao produto','Não há crédito: o tributo é cumulativo'],
+    e:'Acaba a discussão sobre o que é insumo. Em compensação, o crédito depende de o tributo ter sido de fato pago na etapa anterior.', l:'CF, art. 156-A, § 1º, VIII · LC 214/2025, arts. 47 e 57'},
+   {t:'mc', q:'O que é o split payment?',
+    o:['Na hora do pagamento, a parte do tributo é separada e vai direto para o fisco; o vendedor recebe o valor líquido','O parcelamento do imposto em duas vezes','A divisão do imposto entre comprador e vendedor','Um desconto para quem paga o imposto adiantado'],
+    e:'O tributo deixa de passar pelo caixa da empresa. Isso reduz a sonegação e a inadimplência, mas exige atenção ao fluxo de caixa do cliente.', l:'LC 214/2025, arts. 31 a 35'},
+   {t:'mc', q:'O Simples Nacional acaba com a reforma?',
+    o:['Não. O Simples continua, e a empresa pode escolher recolher IBS e CBS pelo regime regular para repassar crédito integral aos clientes','Sim, acaba em 2027','Sim, acaba em 2033 junto com o ICMS','Continua, mas só para o MEI'],
+    e:'Quem vende para outras empresas precisa fazer conta: dentro do DAS o cliente recebe crédito pequeno; por fora, recebe crédito cheio. A escolha vira decisão comercial.', l:'CF, art. 146, § 3º · LC 214/2025, art. 41, § 3º'},
+   {t:'mc', q:'O que é o cashback previsto na reforma?',
+    o:['A devolução de parte do IBS e da CBS para famílias de baixa renda inscritas no CadÚnico','Um desconto para empresas que pagam em dia','A restituição de saldo credor para exportadores','Um prêmio para o consumidor que pede nota'],
+    e:'Em vez de reduzir o imposto para todos, devolve-se o valor para quem mais precisa. Há devolução maior em itens como gás de cozinha, energia, água e esgoto.', l:'LC 214/2025, art. 112 e seguintes'},
+   {t:'mc', q:'O empório vende arroz, feijão e leite. Como ficam os itens da Cesta Básica Nacional de Alimentos?',
+    o:['Alíquota zero de IBS e CBS','Alíquota cheia, com cashback para todos','Redução de 30% na alíquota','Tributação só pelo Imposto Seletivo'],
+    e:'A lista da cesta básica tem alíquota zero. Outros alimentos têm redução de 60%. Classificar cada produto pela NCM correta passa a valer dinheiro.', l:'LC 214/2025, art. 125 e Anexo I'}
+  ]},
+ {id:'rf4', titulo:'IBS e CBS na ponta do lápis', cliente:'Comercial Rio Branco',
+  intro:'O atacadista quer simular como será a apuração quando o IBS e a CBS estiverem valendo por inteiro. As alíquotas abaixo são hipotéticas, só para o exercício.',
+  passos:[
+   {t:'mc', q:'Sobre o que incidem o IBS e a CBS?',
+    o:['Sobre operações onerosas com bens e serviços, incluindo locação, licenciamento e cessão de direitos','Só sobre a circulação de mercadorias','Só sobre a prestação de serviços','Sobre o faturamento mensal, como o PIS e a Cofins'],
+    e:'A base é ampla: bens materiais ou imateriais, direitos e serviços. Acaba a velha briga para saber se algo é mercadoria (ICMS) ou serviço (ISS).', l:'CF, art. 156-A, § 1º, I · LC 214/2025, arts. 3º e 4º'},
+   {t:'num', q:'O atacadista vende um lote por R$ 1.000,00 antes dos tributos. Quanto de CBS mais IBS ele destaca na nota?', u:'R$',
+    d:[['Valor da operação','R$ 1.000,00'],['CBS (hipotética)','8,8%'],['IBS (hipotético)','17,7%']], r:265,
+    h:'Tributos = valor × (8,8% + 17,7%). O cálculo é por fora.',
+    e:'1.000 × 26,5% = R$ 265,00. O cliente paga R$ 1.265,00. Se for contribuinte, os R$ 265,00 viram crédito para ele.', l:'LC 214/2025, art. 12'},
+   {t:'num', q:'Esse mesmo lote foi comprado por R$ 600,00, com R$ 159,00 de IBS e CBS pagos pelo fornecedor. Quanto o atacadista recolhe?', u:'R$',
+    d:[['Débito na venda','R$ 265,00'],['Crédito na compra','R$ 159,00']], r:106,
+    h:'A recolher = débito da venda − crédito da compra',
+    e:'265 − 159 = R$ 106,00, que é exatamente 26,5% sobre os R$ 400,00 de valor agregado. Cada etapa paga só sobre o que acrescentou.', l:'CF, art. 156-A, § 1º, VIII · LC 214/2025, art. 47'},
+   {t:'mc', q:'De onde vem a alíquota do IBS aplicada em uma venda?',
+    o:['Da soma da alíquota do estado e da alíquota do município de destino da operação','Da alíquota do estado onde fica o vendedor','De uma alíquota única nacional, igual para todos','Da alíquota do município do vendedor'],
+    e:'Cada estado e cada município fixa a sua alíquota por lei própria, partindo da alíquota de referência do Senado. A mesma alíquota vale para todos os bens e serviços naquele local, salvo os regimes diferenciados.', l:'CF, art. 156-A, § 1º, V a VII · LC 214/2025, arts. 14 e 15'},
+   {t:'mc', q:'Na venda de uma mercadoria, qual é o local da operação, que define para quem vai o IBS?',
+    o:['O local da entrega ou disponibilização do bem ao destinatário','O local da sede do vendedor','O local onde a nota foi emitida','O local onde a mercadoria foi fabricada'],
+    e:'Para bem móvel material, vale o local da entrega. Para imóveis, onde o imóvel está. Cada tipo de operação tem a sua regra de local.', l:'LC 214/2025, art. 11'}
+  ]},
+ {id:'rf5', titulo:'Alíquotas reduzidas e regimes', cliente:'Carteira do escritório',
+  intro:'Nem tudo paga a alíquota cheia. Você vai classificar os clientes do escritório nos regimes diferenciados do IBS e da CBS.',
+  passos:[
+   {t:'match', q:'Ligue cada item ao seu tratamento no IBS e na CBS.',
+    ops:['Alíquota zero','Redução de 60%','Redução de 30%','Alíquota cheia','Alíquota cheia mais Imposto Seletivo'],
+    itens:[['Arroz e feijão da cesta básica','Alíquota zero'],['Mensalidade escolar','Redução de 60%'],['Serviços de saúde','Redução de 60%'],['Honorários de contador ou advogado','Redução de 30%'],['Roupas','Alíquota cheia'],['Cigarros','Alíquota cheia mais Imposto Seletivo']],
+    e:'Educação, saúde, medicamentos e alimentos listados têm redução de 60%. Profissões intelectuais regulamentadas, 30%. Cada redução para alguns aumenta a alíquota padrão dos demais.', l:'CF, EC 132/2023, art. 9º · LC 214/2025, Título IV (regimes diferenciados)'},
+   {t:'num', q:'Uma escola cobra R$ 1.000,00 de mensalidade. Com alíquota padrão hipotética de 26,5% e redução de 60%, quanto incide de IBS mais CBS?', u:'R$',
+    d:[['Mensalidade','R$ 1.000,00'],['Alíquota padrão (hipotética)','26,5%'],['Redução','60%']], r:106,
+    h:'Alíquota reduzida = 26,5% × (1 − 60%). Depois multiplique pela mensalidade.',
+    e:'26,5% × 40% = 10,6%. Tributos: 1.000 × 10,6% = R$ 106,00.', l:'LC 214/2025, Título IV'},
+   {t:'mc', q:'A reforma criou a figura do nanoempreendedor. Quem é?',
+    o:['A pessoa física com receita anual de até metade do limite do MEI, que não é contribuinte de IBS e CBS','A empresa do Simples com um único funcionário','O MEI que vende só pela internet','Qualquer pessoa física que emita menos de 10 notas por mês'],
+    e:'Com o limite do MEI em R$ 81 mil, o teto do nanoempreendedor é de R$ 40,5 mil por ano. Ele fica fora do IBS e da CBS, salvo se optar por ser contribuinte.', l:'LC 214/2025, art. 26, IV'},
+   {t:'mc', q:'Na NF-e, o que informa ao fisco qual tratamento de IBS e CBS se aplica àquele item?',
+    o:['O CST e o código de classificação tributária (cClassTrib) do IBS e da CBS','O CFOP da operação','Só a NCM do produto','O campo de informações complementares'],
+    e:'O cClassTrib liga o item ao dispositivo legal que dá a redução ou a alíquota zero. Código errado significa nota rejeitada ou imposto pago a mais.', l:'Nota Técnica 2025.002 da NF-e · LC 214/2025'},
+   {t:'mc', q:'Como funciona o Imposto Seletivo?',
+    o:['Incide uma única vez sobre o bem ou serviço, sem gerar crédito, e soma-se ao IBS e à CBS','Substitui o IBS e a CBS nos produtos atingidos','É cobrado em todas as etapas, com crédito amplo','É uma multa aplicada a quem polui'],
+    e:'Ele atinge itens como cigarros, bebidas alcoólicas e açucaradas, veículos, minerais extraídos e apostas. O objetivo é desestimular o consumo, e não arrecadar.', l:'CF, art. 153, VIII e § 6º · LC 214/2025, art. 409 e seguintes'}
+  ]}
+ ]}
+];
+
+const SETORES = [
+ {id:'fiscal', sala:'SALA 02', nome:'Fiscal', txt:'Notas, apuração de tributos, obrigações acessórias e a Reforma Tributária.', aberto:true},
+ {id:'contabil', sala:'SALA 01', nome:'Contábil', txt:'Lançamentos, conciliações, balancete e demonstrações.'},
+ {id:'pessoal', sala:'SALA 03', nome:'Pessoal', txt:'Folha de pagamento, férias, rescisões e eSocial.'},
+ {id:'societario', sala:'SALA 04', nome:'Societário', txt:'Abertura, alteração contratual e baixa de empresas.'}
+];
+const CARGOS = [[0,'Estagiário'],[100,'Auxiliar fiscal'],[280,'Assistente fiscal'],[500,'Analista júnior'],[750,'Analista pleno'],[1000,'Analista sênior'],[1250,'Coordenador fiscal']];
+const XP_MC=10, XP_NUM=15, XP_NUM2=7;
+
+/* ===================== ESTADO ===================== */
+const CHAVE='plantao-fiscal-v1';
+let S={feitas:{}, tela:'inicio', m:null};   // feitas[idMissao]={xp,estrelas}; m = missão em andamento
+function salvar(){try{localStorage.setItem(CHAVE,JSON.stringify({feitas:S.feitas}))}catch(e){}}
+function carregar(){try{const d=JSON.parse(localStorage.getItem(CHAVE)||'null');if(d&&d.feitas)S.feitas=d.feitas}catch(e){}}
+const xpTotal=()=>Object.values(S.feitas).reduce((a,f)=>a+(f.xp||0),0);
+function cargo(xp){let i=0;CARGOS.forEach((c,k)=>{if(xp>=c[0])i=k});return i}
+const todasMissoes=()=>TRILHAS.flatMap(t=>t.missoes);
+const achaMissao=id=>{for(const t of TRILHAS){const m=t.missoes.find(x=>x.id===id);if(m)return[t,m]}return[]};
+const xpPasso=p=>p.t==='num'?XP_NUM:XP_MC;
+const xpMax=m=>m.passos.reduce((a,p)=>a+xpPasso(p),0);
+
+/* ===================== UTILITÁRIOS ===================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function lerNumero(txt){
+  let s=String(txt).replace(/[R$%\s]/g,'');
+  if(!s)return NaN;
+  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  return Number(s);
+}
+const fmt=(n,u)=>u==='%'?n.toLocaleString('pt-BR',{maximumFractionDigits:3})+'%':'R$ '+n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function embaralha(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+
+/* ===================== TELAS ===================== */
+function desenha(){
+  const xp=xpTotal(), ci=cargo(xp), prox=CARGOS[ci+1];
+  const pct=prox?Math.round((xp-CARGOS[ci][0])/(prox[0]-CARGOS[ci][0])*100):100;
+  const feitas=Object.keys(S.feitas).length, total=todasMissoes().length;
+  $('#topo').innerHTML=`
+    <div class="campo"><span class="rot">Escritório contábil · jogo de treinamento</span><div class="marca">Plantão <b>Fiscal</b></div></div>
+    <div class="campo"><span class="rot">Cargo atual</span><div class="val">${CARGOS[ci][1]}</div>
+      <div class="barra"><i style="width:${pct}%"></i></div></div>
+    <div class="campo"><span class="rot">Experiência · missões</span><div class="val num">${xp} XP · ${feitas}/${total}</div>
+      <span class="rot">${prox?'Faltam '+(prox[0]-xp)+' XP para '+prox[1]:'Topo da carreira'}</span></div>`;
+  ({inicio:telaInicio,fiscal:telaFiscal,missao:telaMissao,fim:telaFim,leis:telaLeis}[S.tela]||telaInicio)();
+}
+function ir(tela){S.tela=tela;desenha();window.scrollTo(0,0)}
+
+function telaInicio(){
+  const xp=xpTotal(), ci=cargo(xp);
+  $('#tela').innerHTML=`
+    <div class="bloco">
+      <h1>Escolha o setor em que você vai trabalhar</h1>
+      <p class="sub">Você acabou de ser contratado. Cada missão é o chamado de um cliente: você decide, calcula, classifica e recebe a explicação com a base legal. Erros custam pontos, e ensinam.</p>
+    </div>
+    <div class="setores">${SETORES.map(s=>s.aberto?
+      `<button class="setor aberto" data-ir="fiscal"><span class="sala">${s.sala}</span><span class="nome">${s.nome}</span><small>${s.txt}</small><span class="tag ok">${TRILHAS.length} trilhas · ${todasMissoes().length} missões</span></button>`:
+      `<div class="setor fechado"><span class="sala">${s.sala}</span><span class="nome">${s.nome}</span><small>${s.txt}</small><span class="tag obra">Em obras</span></div>`).join('')}</div>
+    <div class="bloco">
+      <h3>Plano de carreira</h3>
+      <div class="carreira">${CARGOS.map((c,i)=>`<span class="${i<ci?'feito':i===ci?'aqui':''}">${c[1]} · ${c[0]} XP</span>`).join('')}</div>
+    </div>
+    <div class="nav">
+      <button class="btn pri" data-ir="fiscal">Entrar no setor fiscal</button>
+      <button class="btn" data-ir="leis">Abrir o vade-mécum</button>
+      <span class="empurra" id="zera">${Object.keys(S.feitas).length?'<button class="btn leve" data-acao="zerar">Recomeçar do zero</button>':''}</span>
+    </div>`;
+}
+
+function estrelasTxt(n){return '★'.repeat(n)+'☆'.repeat(3-n)}
+function telaFiscal(){
+  $('#tela').innerHTML=`
+    <div class="nav"><button class="btn leve" data-ir="inicio">← Setores</button><button class="btn leve" data-ir="leis">Vade-mécum</button></div>
+    <div class="bloco"><h1>Setor fiscal</h1>
+      <p class="sub">Oito trilhas. Dentro de cada uma, as missões abrem em sequência. Refaça quantas vezes quiser: vale a sua melhor pontuação.</p></div>
+    ${TRILHAS.map(t=>{
+      const fe=t.missoes.filter(m=>S.feitas[m.id]).length;
+      return `<section class="trilha">
+        <div class="trilha-cab"><span class="cod">${t.cod}</span>
+          <div><h3>${t.nome}</h3><p>${t.desc}</p><span class="rot">${t.base}</span></div>
+          <span class="num">${fe}/${t.missoes.length}</span></div>
+        <div class="missoes">${t.missoes.map((m,i)=>{
+          const f=S.feitas[m.id], livre=i===0||S.feitas[t.missoes[i-1].id];
+          return `<button class="missao" data-missao="${m.id}" ${livre?'':'disabled'}>
+            <span class="rot">Missão ${i+1} · ${m.passos.length} etapas</span>
+            <span class="tit">${m.titulo}</span><span class="cli">${m.cliente}</span>
+            <span class="estrelas ${f?'':'vazio'}">${f?estrelasTxt(f.estrelas)+' '+f.xp+' XP':livre?'Disponível':'Conclua a anterior'}</span></button>`}).join('')}</div>
+      </section>`}).join('')}`;
+}
+
+function comecar(id){
+  const [,m]=achaMissao(id); if(!m)return;
+  S.m={id, i:0, res:[], xp:0, tent:0, fase:'pergunta', ordem:null};
+  ir('missao');
+}
+function telaMissao(){
+  const [t,m]=achaMissao(S.m.id), st=S.m, p=m.passos[st.i];
+  if(p.t==='mc'&&!st.ordem)st.ordem=embaralha(p.o.map((_,k)=>k));
+  let corpo='';
+  if(p.d)corpo+=`<div class="dados">${p.d.map(d=>`<div><span class="rot">${esc(d[0])}</span><span class="num">${esc(d[1])}</span></div>`).join('')}</div>`;
+  if(p.t==='mc'){
+    corpo+=`<div class="ops">${st.ordem.map((k,n)=>{
+      let c=''; if(st.fase==='fim'){ if(k===0)c='certa'; else if(k===st.esc)c='errada'; }
+      return `<button class="op ${c}" data-op="${k}" ${st.fase==='fim'?'disabled':''}><span class="letra">${'ABCD'[n]}</span><span>${esc(p.o[k])}</span></button>`}).join('')}</div>`;
+  }else if(p.t==='num'){
+    corpo+=`<form class="entrada" id="fnum"><label class="unid" for="resp">${p.u==='%'?'Resposta em %':'Resposta em R$'}</label>
+      <input id="resp" inputmode="decimal" autocomplete="off" placeholder="${p.u==='%'?'0,00':'0,00'}" value="${esc(st.dig||'')}" ${st.fase==='fim'?'disabled':''}>
+      <button class="btn pri" ${st.fase==='fim'?'disabled':''}>Conferir</button></form>`;
+    if(st.fase==='dica')corpo+=`<div class="retorno dica"><strong class="v">Não bateu. Tente de novo</strong><span>${esc(p.h)}</span></div>`;
+  }else{
+    corpo+=`<form id="fmatch" class="bloco"><div class="linhas">${p.itens.map((it,k)=>{
+      const fim=st.fase==='fim', ok=fim&&st.sel[k]===it[1];
+      return `<div class="linha ${fim?(ok?'certa':'errada'):''}"><label for="sel${k}">${esc(it[0])}</label>
+        <select id="sel${k}" ${fim?'disabled':''}><option value="">Escolha…</option>${p.ops.map(o=>`<option ${st.sel&&st.sel[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>
+        ${fim&&!ok?`<span class="gab">Correto: ${esc(it[1])}</span>`:''}</div>`}).join('')}</div>
+      <div><button class="btn pri" ${st.fase==='fim'?'disabled':''}>Conferir</button> <span class="sub" id="avisoMatch"></span></div></form>`;
+  }
+  if(st.fase==='fim'){
+    const ok=st.res[st.i];
+    corpo=`<span class="carimbo ${ok?'ok':'no'}">${ok?'Conferido':'Glosado'}</span>`+corpo+
+      `<div class="retorno ${ok?'':'erro'}"><strong class="v">${ok?(st.ganho?'Certo · +'+st.ganho+' XP':'Certo'):'Errado'}</strong>
+       ${p.t==='num'&&!ok?`<span>Resposta correta: <b class="num">${fmt(p.r,p.u)}</b></span>`:''}
+       <span>${esc(p.e)}</span><span class="lei"><b>BASE LEGAL</b> · ${esc(p.l)}</span></div>
+       <div><button class="btn pri" id="seguir">${st.i+1<m.passos.length?'Próxima etapa →':'Encerrar o chamado →'}</button></div>`;
+  }
+  $('#tela').innerHTML=`
+    <div class="nav"><button class="btn leve" data-ir="fiscal">← Sair da missão</button></div>
+    <section class="ficha">
+      <div class="ficha-cab">
+        <div class="campo"><span class="rot">${t.cod} · ${t.nome} · cliente: ${esc(m.cliente)}</span><h2>${esc(m.titulo)}</h2></div>
+        <div class="campo"><span class="rot">Etapa</span><div class="val num">${st.i+1}/${m.passos.length}</div></div>
+      </div>
+      <div class="passos">${m.passos.map((_,k)=>`<i class="${k<st.res.length?(st.res[k]?'certo':'errado'):k===st.i?'atual':''}"></i>`).join('')}</div>
+      <div class="corpo">
+        ${st.i===0&&st.fase==='pergunta'?`<p class="cena">${esc(m.intro)}</p>`:''}
+        <p class="pergunta">${esc(p.q)}</p>
+        ${corpo}
+      </div>
+    </section>`;
+  const alvo=st.fase==='fim'?$('#seguir'):$('#resp');
+  if(alvo)alvo.focus({preventScroll:true});
+}
+function fechaPasso(ok,ganho){
+  const st=S.m; st.res[st.i]=ok; st.ganho=ganho; st.xp+=ganho; st.fase='fim'; desenha();
+}
+function proximo(){
+  const [,m]=achaMissao(S.m.id), st=S.m;
+  if(st.i+1<m.passos.length){Object.assign(st,{i:st.i+1,fase:'pergunta',tent:0,ordem:null,esc:null,dig:'',sel:null,ganho:0});desenha();window.scrollTo(0,0);return}
+  const certos=st.res.filter(Boolean).length, pct=certos/m.passos.length;
+  const estrelas=pct===1?3:pct>=0.7?2:1;
+  const antes=S.feitas[m.id], cargoAntes=cargo(xpTotal());
+  if(!antes||st.xp>antes.xp||estrelas>antes.estrelas)S.feitas[m.id]={xp:Math.max(st.xp,antes?antes.xp:0),estrelas:Math.max(estrelas,antes?antes.estrelas:0)};
+  salvar();
+  st.final={certos,estrelas,subiu:cargo(xpTotal())>cargoAntes};
+  ir('fim');
+}
+function telaFim(){
+  const [t,m]=achaMissao(S.m.id), st=S.m, f=st.final;
+  const idx=t.missoes.indexOf(m), prox=t.missoes[idx+1];
+  $('#tela').innerHTML=`
+    <section class="ficha">
+      <div class="ficha-cab"><div class="campo"><span class="rot">Chamado encerrado · ${esc(m.cliente)}</span><h2>${esc(m.titulo)}</h2></div>
+        <div class="campo"><span class="rot">Avaliação</span><div class="val" style="color:var(--razao)">${estrelasTxt(f.estrelas)}</div></div></div>
+      <div class="corpo">
+        <div class="resumo">
+          <div class="campo"><span class="rot">Etapas certas</span><div class="gde num">${f.certos}/${m.passos.length}</div></div>
+          <div class="campo"><span class="rot">XP nesta rodada</span><div class="gde num">${st.xp}<span class="rot" style="display:inline"> de ${xpMax(m)}</span></div></div>
+          <div class="campo"><span class="rot">Cargo</span><div class="val">${CARGOS[cargo(xpTotal())][1]}</div><span class="rot">${f.subiu?'Você foi promovido':'Total: '+xpTotal()+' XP'}</span></div>
+        </div>
+        <p>${f.estrelas===3?'Chamado resolvido sem nenhuma glosa. O cliente nem percebeu o tamanho do problema que você evitou.':f.estrelas===2?'Bom trabalho. Revise as etapas que erraram e refaça para buscar as três estrelas.':'Missão concluída, mas com várias glosas. Leia as bases legais abaixo e tente de novo: é assim que se aprende.'}</p>
+        <h3>O que você estudou nesta missão</h3>
+        <div class="lista-lei">${m.passos.map((p,k)=>`<div><span class="num">${st.res[k]?'✓':'✗'} ${esc(p.l)}</span><span>${esc(p.e)}</span></div>`).join('')}</div>
+        <div class="nav">
+          ${prox?`<button class="btn pri" data-missao="${prox.id}">Próxima missão: ${esc(prox.titulo)} →</button>`:''}
+          <button class="btn" data-missao="${m.id}">Refazer</button>
+          <button class="btn" data-ir="fiscal">Voltar às trilhas</button>
+        </div>
+      </div>
+    </section>`;
+}
+function telaLeis(){
+  const algo=Object.keys(S.feitas).length;
+  $('#tela').innerHTML=`
+    <div class="nav"><button class="btn leve" data-ir="inicio">← Setores</button><button class="btn leve" data-ir="fiscal">Setor fiscal</button></div>
+    <div class="bloco"><h1>Vade-mécum</h1>
+      <p class="sub">Seu caderno de consulta. Cada missão concluída registra aqui as bases legais e o resumo do que foi visto.</p></div>
+    ${algo?TRILHAS.map(t=>{
+      const ms=t.missoes.filter(m=>S.feitas[m.id]); if(!ms.length)return '';
+      return `<section class="trilha"><div class="trilha-cab"><span class="cod">${t.cod}</span><div><h3>${t.nome}</h3><span class="rot">${t.base}</span></div><span></span></div>
+        <div class="lista-lei" style="border:0">${ms.flatMap(m=>m.passos).map(p=>`<div><span class="num">${esc(p.l)}</span><span>${esc(p.e)}</span></div>`).join('')}</div></section>`}).join(''):
+      `<section class="trilha"><div class="corpo"><p>Ainda não há anotações. Conclua a primeira missão do setor fiscal e ela aparece aqui.</p><div><button class="btn pri" data-ir="fiscal">Ir para o setor fiscal</button></div></div></section>`}`;
+}
+
+/* ===================== EVENTOS ===================== */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.ir)return ir(b.dataset.ir);
+  if(b.dataset.missao)return comecar(b.dataset.missao);
+  if(b.id==='seguir')return proximo();
+  if(b.dataset.acao==='zerar'){$('#zera').innerHTML='<span class="sub">Apagar todo o progresso?</span> <button class="btn leve" data-acao="zerar-sim">Sim, apagar</button> <button class="btn leve" data-acao="zerar-nao">Cancelar</button>';return}
+  if(b.dataset.acao==='zerar-sim'){S.feitas={};salvar();return desenha()}
+  if(b.dataset.acao==='zerar-nao')return desenha();
+  if(b.dataset.op!==undefined&&S.tela==='missao'&&S.m.fase!=='fim'){
+    const k=Number(b.dataset.op); S.m.esc=k; fechaPasso(k===0,k===0?XP_MC:0);
+  }
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(S.tela!=='missao'||S.m.fase==='fim')return;
+  const [,m]=achaMissao(S.m.id), st=S.m, p=m.passos[st.i];
+  if(e.target.id==='fnum'){
+    st.dig=$('#resp').value; const v=lerNumero(st.dig);
+    if(isNaN(v)){$('#resp').focus();return}
+    const ok=Math.abs(v-p.r)<=(p.tol||0.011);
+    if(ok)return fechaPasso(true,st.tent===0?XP_NUM:XP_NUM2);
+    if(st.tent===0){st.tent=1;st.fase='dica';desenha();const r=$('#resp');r.focus();r.select();return}
+    fechaPasso(false,0);
+  }
+  if(e.target.id==='fmatch'){
+    const sel=p.itens.map((_,k)=>$('#sel'+k).value);
+    if(sel.some(v=>!v)){$('#avisoMatch').textContent='Escolha uma opção em todas as linhas.';return}
+    st.sel=sel; const ok=p.itens.every((it,k)=>sel[k]===it[1]);
+    fechaPasso(ok,ok?XP_MC:0);
+  }
+});
+
+/* ===================== INÍCIO ===================== */
+function inicia(d){
+  carregar();
+  if(d&&d.feitas){ for(const k in d.feitas)if(!S.feitas[k]||d.feitas[k].xp>S.feitas[k].xp)S.feitas[k]=d.feitas[k]; }
+  if(d&&d.tela){S.tela=d.tela;S.m=d.m||null}
+  if((S.tela==='missao'||S.tela==='fim')&&!(S.m&&achaMissao(S.m.id)[1]))S.tela='inicio';
+  if(S.tela==='fim'&&!S.m.final)S.tela='fiscal';
+  desenha();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({feitas:S.feitas,tela:S.tela,m:S.m}));
+if(hot&&hot.ready)hot.ready(inicia); else inicia((hot&&hot.data)||{});
+</script>
+</body>
+</html>
